@@ -5,8 +5,6 @@ import {
   Brain,
   Send,
   Paperclip,
-  Sparkles,
-  CheckCircle2,
   FileText,
   Mail,
   MessageSquare,
@@ -16,7 +14,6 @@ import {
   Share2,
   Bookmark,
   MoreHorizontal,
-  Clock,
   ChevronRight,
   Loader2,
   Plus,
@@ -414,6 +411,21 @@ export default function BrainChatPage() {
         {/* Messages */}
         <div className="flex-1 overflow-y-auto p-6">
           <div className="max-w-3xl mx-auto space-y-6">
+            {messages.length === 0 && (
+              <div className="text-center py-16">
+                <div className="inline-flex h-16 w-16 items-center justify-center rounded-full bg-primary/10 mb-4">
+                  <Brain className="h-8 w-8 text-primary" />
+                </div>
+                <h2 className="text-xl font-semibold mb-2">
+                  Ask Beevr anything about your company
+                </h2>
+                <p className="text-muted-foreground max-w-md mx-auto">
+                  I can search through your emails, Slack messages, docs, and
+                  more to find answers.
+                </p>
+              </div>
+            )}
+
             {messages.map((message) => (
               <div key={message.id}>
                 {message.role === "user" ? (
@@ -591,7 +603,7 @@ export default function BrainChatPage() {
                 />
                 <button
                   onClick={handleSend}
-                  disabled={!input.trim() || isLoading}
+                  disabled={!input.trim()}
                   className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
                 >
                   <Send className="h-4 w-4" />
