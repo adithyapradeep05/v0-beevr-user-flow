@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { addMemory, formatMemoriesForPrompt, searchMemories } from "@/lib/memory/client";
 import { streamRAGQuery } from "@/lib/rag";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -112,6 +113,23 @@ export async function POST(request: NextRequest) {
       content: m.content,
     }));
 
+    try {
+      const memories = await searchMemories({
+        query: message,
+        userId: user.id,
+        limit: 6,
+      });
+      const memoryContext = formatMemoriesForPrompt(memories);
+      if (memoryContext) {
+        context.unshift({
+          role: "system",
+          content: `Relevant long-term memory from Mem0:\n${memoryContext}`,
+        });
+      }
+    } catch (error) {
+      console.error("Memory search error:", error);
+    }
+
     // Create a readable stream for SSE
     const encoder = new TextEncoder();
 
@@ -143,6 +161,18 @@ export async function POST(request: NextRequest) {
                   console.error("Assistant message insert error:", assistantMessageError);
                 }
               }
+
+              addMemory({
+                content: `User asked: ${message}\nBeevr answered: ${fullResponse.slice(0, 2000)}`,
+                userId: user.id,
+                metadata: {
+                  workspace_id: profile.current_workspace_id,
+                  session_id: currentSessionId,
+                  source: "brain_chat",
+                },
+              }).catch((error) => {
+                console.error("Memory add error:", error);
+              });
 
               controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type: "done", sessionId: currentSessionId })}\n\n`));
             }

@@ -58,9 +58,30 @@ export function buildContractHtml(request: ContractRequest) {
 
     <h2>Signature</h2>
     <p>By signing below, the recipient agrees to the terms in this document.</p>
-    <p>{{Full Name;role=Signer;type=text}}</p>
-    <p>{{Signature;role=Signer;type=signature}}</p>
-    <p>{{Signed Date;role=Signer;type=date}}</p>
+    <p>
+      <text-field
+        name="Full Name"
+        role="Signer"
+        required="true"
+        style="width: 220px; height: 24px; display: inline-block; margin-bottom: -6px">
+      </text-field>
+    </p>
+    <p>
+      <signature-field
+        name="Signature"
+        role="Signer"
+        required="true"
+        style="width: 260px; height: 64px; display: inline-block; margin-bottom: -8px">
+      </signature-field>
+    </p>
+    <p>
+      <date-field
+        name="Signed Date"
+        role="Signer"
+        required="true"
+        style="width: 160px; height: 24px; display: inline-block; margin-bottom: -6px">
+      </date-field>
+    </p>
   </body>
 </html>`;
 }
