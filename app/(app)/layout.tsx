@@ -17,6 +17,17 @@ export default async function AppLayout({
     redirect("/login");
   }
 
+  // Check if user has any workspaces
+  const { data: workspaceMembers } = await supabase
+    .from("workspace_members")
+    .select("workspace_id")
+    .eq("user_id", user.id);
+
+  // If no workspaces, redirect to workspace onboarding
+  if (!workspaceMembers || workspaceMembers.length === 0) {
+    redirect("/onboarding/workspace");
+  }
+
   // Get user profile
   const { data: profile } = await supabase
     .from("profiles")
