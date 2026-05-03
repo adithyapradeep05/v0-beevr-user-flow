@@ -2,158 +2,115 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowRight,
-  Play,
   Brain,
-  Workflow,
   Users,
-  Shield,
-  Sparkles,
-  MessageSquare,
-  FileText,
+  Bot,
+  Workflow,
+  Check,
+  Star,
+  Menu,
+  X,
   Mail,
   Slack,
   Database,
-  CheckCircle2,
+  FileText,
+  Zap,
   ChevronRight,
-  Menu,
-  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 
 export default function LandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [heroInput, setHeroInput] = useState("");
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-background/80 backdrop-blur-md border-b border-border">
+    <div className="min-h-screen bg-[#0a0a0a] text-white">
+      {/* Navbar */}
+      <nav className="sticky top-0 z-50 bg-[#0a0a0a]/80 backdrop-blur-md border-b border-[#262626]">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <div className="flex h-16 items-center justify-between">
             {/* Logo */}
             <Link href="/" className="flex items-center gap-2">
-              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-                <Brain className="h-5 w-5 text-primary-foreground" />
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#f59e0b]">
+                <Brain className="h-5 w-5 text-black" />
               </div>
-              <span className="text-xl font-semibold text-foreground">
-                Beevr
-              </span>
+              <span className="text-xl font-semibold text-white">Beevr</span>
             </Link>
 
             {/* Desktop Nav */}
             <div className="hidden md:flex items-center gap-8">
               <Link
                 href="#product"
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                className="text-sm font-medium text-zinc-400 hover:text-white transition-colors"
               >
                 Product
               </Link>
               <Link
-                href="#agents"
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                href="#features"
+                className="text-sm font-medium text-zinc-400 hover:text-white transition-colors"
               >
-                Agent Builder
+                Features
               </Link>
               <Link
-                href="#teams"
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                href="#customers"
+                className="text-sm font-medium text-zinc-400 hover:text-white transition-colors"
               >
-                Teams
+                Customers
               </Link>
               <Link
                 href="#pricing"
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
+                className="text-sm font-medium text-zinc-400 hover:text-white transition-colors"
               >
                 Pricing
-              </Link>
-              <Link
-                href="#docs"
-                className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
-              >
-                Docs
               </Link>
             </div>
 
             {/* Desktop CTA */}
             <div className="hidden md:flex items-center gap-4">
-              <Link href="/login">
-                <Button variant="ghost" size="sm">
-                  Sign in
-                </Button>
-              </Link>
-              <Link href="/signup">
-                <Button size="sm">Start free</Button>
-              </Link>
+              <Button variant="ghost" className="border border-[#262626] text-zinc-400 hover:text-white hover:bg-[#1a1a1a]">
+                Get Started
+              </Button>
+              <Button className="bg-[#f59e0b] text-black hover:bg-[#d97706]">
+                Start Free
+              </Button>
             </div>
 
             {/* Mobile menu button */}
             <button
-              className="md:hidden p-2"
+              className="md:hidden p-2 text-zinc-400"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
             >
-              {mobileMenuOpen ? (
-                <X className="h-6 w-6" />
-              ) : (
-                <Menu className="h-6 w-6" />
-              )}
+              {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
             </button>
           </div>
         </div>
 
         {/* Mobile Menu */}
         {mobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, y: -10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="md:hidden border-t border-border bg-background"
-          >
+          <div className="md:hidden border-t border-[#262626] bg-[#0a0a0a]">
             <div className="px-4 py-4 flex flex-col gap-4">
-              <Link
-                href="#product"
-                className="text-sm font-medium text-muted-foreground"
-              >
+              <Link href="#product" className="text-sm font-medium text-zinc-400" onClick={() => setMobileMenuOpen(false)}>
                 Product
               </Link>
-              <Link
-                href="#agents"
-                className="text-sm font-medium text-muted-foreground"
-              >
-                Agent Builder
+              <Link href="#features" className="text-sm font-medium text-zinc-400" onClick={() => setMobileMenuOpen(false)}>
+                Features
               </Link>
-              <Link
-                href="#teams"
-                className="text-sm font-medium text-muted-foreground"
-              >
-                Teams
+              <Link href="#customers" className="text-sm font-medium text-zinc-400" onClick={() => setMobileMenuOpen(false)}>
+                Customers
               </Link>
-              <Link
-                href="#pricing"
-                className="text-sm font-medium text-muted-foreground"
-              >
+              <Link href="#pricing" className="text-sm font-medium text-zinc-400" onClick={() => setMobileMenuOpen(false)}>
                 Pricing
               </Link>
-              <Link
-                href="#docs"
-                className="text-sm font-medium text-muted-foreground"
-              >
-                Docs
-              </Link>
-              <div className="flex gap-2 pt-2 border-t border-border">
-                <Link href="/login" className="flex-1">
-                  <Button variant="outline" className="w-full">
-                    Sign in
-                  </Button>
-                </Link>
-                <Link href="/signup" className="flex-1">
-                  <Button className="w-full">Start free</Button>
-                </Link>
+              <div className="flex gap-2 pt-2 border-t border-[#262626]">
+                <Button variant="ghost" className="flex-1 border border-[#262626] text-zinc-400">
+                  Get Started
+                </Button>
+                <Button className="flex-1 bg-[#f59e0b] text-black">Start Free</Button>
               </div>
             </div>
-          </motion.div>
+          </div>
         )}
       </nav>
 
@@ -161,209 +118,365 @@ export default function LandingPage() {
       <section className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="text-center max-w-4xl mx-auto">
-            <motion.h1
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-              className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground text-balance"
-            >
-              your team&apos;s shared brain{" "}
-              <span className="text-primary">
-                with agents that actually do the work
-              </span>
-            </motion.h1>
-
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.1 }}
-              className="mt-6 text-lg sm:text-xl text-muted-foreground max-w-3xl mx-auto text-pretty"
-            >
-              connect your docs, slack, gmail, notion, drive, and crm. ask
-              anything. then turn answers into visual ai agents that automate
-              real workflows.
-            </motion.p>
-
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-              className="mt-8 flex flex-col sm:flex-row gap-4 justify-center"
-            >
-              <Link href="/signup">
-                <Button size="lg" className="text-base px-8">
-                  Start free
-                  <ArrowRight className="ml-2 h-4 w-4" />
-                </Button>
-              </Link>
-              <Button size="lg" variant="outline" className="text-base px-8">
-                <Play className="mr-2 h-4 w-4" />
-                Watch demo
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-white text-balance">
+              The Shared Brain for Your Team
+            </h1>
+            <p className="mt-6 text-lg sm:text-xl text-zinc-400 max-w-3xl mx-auto">
+              Connect your company knowledge, ask questions, and build AI agents that automate workflows — all in one place.
+            </p>
+            <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
+              <Button className="bg-[#f59e0b] text-black hover:bg-[#d97706] text-base px-8">
+                Start Free
+                <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-            </motion.div>
+              <Button variant="ghost" className="border border-[#262626] text-white hover:bg-[#1a1a1a] text-base px-8">
+                Watch Demo
+              </Button>
+            </div>
           </div>
 
-          {/* Hero Input */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            className="mt-16 max-w-3xl mx-auto"
-          >
-            <div className="bg-card rounded-2xl border border-border p-6 shadow-lg">
-              <label className="block text-sm font-medium text-foreground mb-3">
-                What do you want Beevr to help your team automate?
-              </label>
-              <div className="relative">
-                <Input
-                  value={heroInput}
-                  onChange={(e) => setHeroInput(e.target.value)}
-                  placeholder="Create an agent that checks customer emails, finds complaints, and posts urgent issues in Slack."
-                  className="pr-12 h-14 text-base"
-                />
-                <button className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors">
-                  <Sparkles className="h-5 w-5" />
-                </button>
+          {/* Dashboard Mockup */}
+          <div className="mt-20 max-w-5xl mx-auto">
+            <div className="rounded-2xl border border-[#262626] bg-[#141414] shadow-2xl overflow-hidden">
+              {/* Browser chrome */}
+              <div className="flex items-center gap-2 px-4 py-3 border-b border-[#262626] bg-[#1a1a1a]">
+                <div className="flex gap-1.5">
+                  <div className="h-3 w-3 rounded-full bg-[#ef4444]" />
+                  <div className="h-3 w-3 rounded-full bg-[#f59e0b]" />
+                  <div className="h-3 w-3 rounded-full bg-[#22c55e]" />
+                </div>
+                <div className="flex-1 flex justify-center">
+                  <div className="px-4 py-1 rounded-md bg-[#0a0a0a] text-sm text-zinc-400">
+                    app.beevr.io/brain
+                  </div>
+                </div>
               </div>
-              <div className="mt-4 flex flex-wrap gap-3">
-                <Button variant="secondary" size="sm">
-                  Try with demo data
-                </Button>
-                <Button variant="outline" size="sm">
-                  Connect my company data
-                </Button>
+
+              {/* App Preview */}
+              <div className="flex">
+                {/* Sidebar */}
+                <div className="w-56 border-r border-[#262626] p-4 hidden md:block">
+                  <div className="flex items-center gap-2 mb-6">
+                    <div className="h-8 w-8 rounded-lg bg-[#f59e0b] flex items-center justify-center">
+                      <Brain className="h-4 w-4 text-black" />
+                    </div>
+                    <span className="font-semibold text-white">Acme Inc</span>
+                  </div>
+                  <nav className="space-y-1">
+                    {["Home", "Brain", "Team Spaces", "Docs", "Agents", "Approvals"].map((item, i) => (
+                      <div
+                        key={item}
+                        className={cn(
+                          "px-3 py-2 rounded-lg text-sm cursor-pointer",
+                          i === 1 ? "bg-[#f59e0b]/10 text-[#f59e0b]" : "text-zinc-400 hover:bg-[#1a1a1a]"
+                        )}
+                      >
+                        {item}
+                      </div>
+                    ))}
+                  </nav>
+                </div>
+
+                {/* Main Content */}
+                <div className="flex-1 p-6">
+                  <div className="mb-6">
+                    <h2 className="text-xl font-semibold text-white mb-1">Ask your company brain</h2>
+                    <p className="text-sm text-zinc-400">Search across all your connected data sources</p>
+                  </div>
+
+                  {/* Chat Interface */}
+                  <div className="space-y-4">
+                    <div className="flex justify-end">
+                      <div className="bg-[#f59e0b] text-black rounded-2xl rounded-br-md px-4 py-2 max-w-md">
+                        What were the key decisions from last week&apos;s leadership meeting?
+                      </div>
+                    </div>
+                    <div className="flex gap-3">
+                      <div className="h-8 w-8 rounded-full bg-[#f59e0b]/10 flex items-center justify-center shrink-0">
+                        <Brain className="h-4 w-4 text-[#f59e0b]" />
+                      </div>
+                      <div className="bg-[#1a1a1a] rounded-2xl rounded-bl-md px-4 py-3 max-w-lg border border-[#262626]">
+                        <p className="text-sm text-zinc-400 mb-3">
+                          Based on your meeting notes and Slack channels, here are the key decisions from last week:
+                        </p>
+                        <div className="space-y-2">
+                          {[
+                            { decision: "Approved Q3 marketing budget", source: "Notion: Leadership" },
+                            { decision: "Go-ahead for new hire interviews", source: "Gmail: Sarah Chen" },
+                            { decision: "Product launch pushed to Sept 15", source: "Slack: #general" },
+                          ].map((item, i) => (
+                            <div key={i} className="flex items-start gap-2 text-sm">
+                              <Check className="h-4 w-4 text-[#f59e0b] mt-0.5 shrink-0" />
+                              <div>
+                                <span className="text-white">{item.decision}</span>
+                                <span className="text-zinc-500 ml-2">({item.source})</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <Button size="sm" className="bg-[#f59e0b] text-black hover:bg-[#d97706]">
+                            <Bot className="h-3 w-3 mr-1" />
+                            Create Agent
+                          </Button>
+                          <Button size="sm" variant="ghost" className="border border-[#262626] text-zinc-400">
+                            View Sources
+                          </Button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
-          </motion.div>
-
-          {/* Animated Preview */}
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.5 }}
-            className="mt-20"
-          >
-            <ProductPreview />
-          </motion.div>
-        </div>
-      </section>
-
-      {/* Features Section */}
-      <section id="product" className="py-24 px-4 sm:px-6 lg:px-8 bg-muted/30">
-        <div className="mx-auto max-w-7xl">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold text-foreground">
-              Everything your team needs
-            </h2>
-            <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">
-              From asking questions to building powerful automations, Beevr
-              brings your company knowledge together.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-            <FeatureCard
-              icon={<Brain className="h-6 w-6" />}
-              title="Company Brain"
-              description="Ask questions across all your company data and get source-backed answers instantly."
-            />
-            <FeatureCard
-              icon={<Workflow className="h-6 w-6" />}
-              title="Visual Agent Builder"
-              description="Build AI agents with a visual canvas. No code required, but fully customizable."
-            />
-            <FeatureCard
-              icon={<Users className="h-6 w-6" />}
-              title="Team Spaces"
-              description="Organize knowledge by team, project, or client with granular access controls."
-            />
-            <FeatureCard
-              icon={<Shield className="h-6 w-6" />}
-              title="Safe by Design"
-              description="Approval queues for risky actions. Full audit logs. You stay in control."
-            />
-            <FeatureCard
-              icon={<Database className="h-6 w-6" />}
-              title="Connect Everything"
-              description="Slack, Gmail, Drive, Notion, HubSpot, and more. All indexed and searchable."
-            />
-            <FeatureCard
-              icon={<Sparkles className="h-6 w-6" />}
-              title="Smart Suggestions"
-              description="Beevr learns from your data and suggests automations that actually help."
-            />
           </div>
         </div>
       </section>
 
-      {/* How It Works */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8">
+      {/* How it works Section */}
+      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-[#141414]">
         <div className="mx-auto max-w-7xl">
           <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold text-foreground">
-              From question to automation in minutes
-            </h2>
-            <p className="mt-4 text-lg text-muted-foreground max-w-2xl mx-auto">
-              The natural workflow that keeps your team productive.
-            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold text-white">How it works</h2>
+            <p className="mt-4 text-lg text-zinc-400">Get started in minutes, not months.</p>
           </div>
 
-          <div className="grid md:grid-cols-4 gap-8">
-            <StepCard
-              number={1}
-              title="Connect your data"
-              description="Link your docs, Slack, Gmail, and other tools. Beevr indexes everything securely."
-            />
-            <StepCard
-              number={2}
-              title="Ask anything"
-              description="Ask questions in plain English. Get answers with sources you can trust."
-            />
-            <StepCard
-              number={3}
-              title="Build an agent"
-              description="Turn answers into visual workflows. Edit nodes, add conditions, customize behavior."
-            />
-            <StepCard
-              number={4}
-              title="Activate & monitor"
-              description="Test safely, then activate. Monitor runs, approve actions, improve over time."
-            />
+          <div className="grid md:grid-cols-3 gap-8">
+            {[
+              {
+                step: "001",
+                title: "Connect Data",
+                description: "Link your Slack, Gmail, Notion, Drive, and more. Beevr securely indexes everything.",
+                icon: <Database className="h-6 w-6" />,
+              },
+              {
+                step: "002",
+                title: "Ask Questions",
+                description: "Ask anything in plain English. Get answers with source citations you can verify.",
+                icon: <Brain className="h-6 w-6" />,
+              },
+              {
+                step: "003",
+                title: "Build Agents",
+                description: "Turn answers into visual AI workflows. No code required, fully customizable.",
+                icon: <Bot className="h-6 w-6" />,
+              },
+            ].map((item) => (
+              <div key={item.step} className="text-center">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-[#f59e0b]/10 border border-[#f59e0b]/20 mb-6">
+                  <span className="text-[#f59e0b] font-mono text-lg font-bold">{item.step}</span>
+                </div>
+                <div className="flex justify-center mb-4">
+                  <div className="p-3 rounded-lg bg-[#1a1a1a] border border-[#262626] text-[#f59e0b]">
+                    {item.icon}
+                  </div>
+                </div>
+                <h3 className="text-xl font-semibold text-white mb-2">{item.title}</h3>
+                <p className="text-zinc-400">{item.description}</p>
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Integrations */}
-      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-muted/30">
+      {/* Feature Grid */}
+      <section id="features" className="py-24 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="text-center mb-16">
-            <h2 className="text-3xl sm:text-4xl font-bold text-foreground">
-              Connect your favorite tools
-            </h2>
-            <p className="mt-4 text-lg text-muted-foreground">
-              Beevr integrates with the tools you already use.
-            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold text-white">Everything your team needs</h2>
+            <p className="mt-4 text-lg text-zinc-400">Powerful features that make your team more productive.</p>
+          </div>
+
+          <div className="grid md:grid-cols-2 gap-6">
+            {[
+              {
+                num: "001",
+                title: "Company Brain",
+                description: "Ask questions across all your company data and get instant, source-backed answers.",
+                icon: <Brain className="h-6 w-6" />,
+              },
+              {
+                num: "002",
+                title: "Agent Builder",
+                description: "Build AI agents with a visual canvas. No code required, but fully customizable.",
+                icon: <Bot className="h-6 w-6" />,
+              },
+              {
+                num: "003",
+                title: "Team Spaces",
+                description: "Organize knowledge by team, project, or client with granular access controls.",
+                icon: <Users className="h-6 w-6" />,
+              },
+              {
+                num: "004",
+                title: "Visual Workflow",
+                description: "Create automated workflows with an intuitive visual editor. Connect any integration.",
+                icon: <Workflow className="h-6 w-6" />,
+              },
+            ].map((feature) => (
+              <div
+                key={feature.num}
+                className="p-6 rounded-xl bg-[#1a1a1a] border border-[#262626] hover:border-[#f59e0b]/30 transition-colors"
+              >
+                <div className="flex items-start gap-4">
+                  <span className="text-[#f59e0b] font-mono text-sm font-bold">{feature.num}</span>
+                  <div className="flex-1">
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="p-2 rounded-lg bg-[#f59e0b]/10 text-[#f59e0b]">
+                        {feature.icon}
+                      </div>
+                      <h3 className="text-lg font-semibold text-white">{feature.title}</h3>
+                    </div>
+                    <p className="text-zinc-400 text-sm">{feature.description}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Integrations Strip */}
+      <section className="py-24 px-4 sm:px-6 lg:px-8 bg-[#141414]">
+        <div className="mx-auto max-w-7xl">
+          <div className="text-center mb-12">
+            <h2 className="text-2xl sm:text-3xl font-bold text-white">Integrates with your tools</h2>
           </div>
 
           <div className="flex flex-wrap justify-center gap-8 items-center">
-            <IntegrationBadge icon={<Slack className="h-8 w-8" />} name="Slack" />
-            <IntegrationBadge icon={<Mail className="h-8 w-8" />} name="Gmail" />
-            <IntegrationBadge
-              icon={<FileText className="h-8 w-8" />}
-              name="Google Drive"
-            />
-            <IntegrationBadge
-              icon={<FileText className="h-8 w-8" />}
-              name="Notion"
-            />
-            <IntegrationBadge
-              icon={<Database className="h-8 w-8" />}
-              name="HubSpot"
-            />
-            <IntegrationBadge
-              icon={<MessageSquare className="h-8 w-8" />}
-              name="Intercom"
-            />
+            {[
+              { name: "Gmail", icon: <Mail className="h-8 w-8" /> },
+              { name: "Slack", icon: <Slack className="h-8 w-8" /> },
+              { name: "Notion", icon: <FileText className="h-8 w-8" /> },
+              { name: "Drive", icon: <Database className="h-8 w-8" /> },
+              { name: "HubSpot", icon: <Zap className="h-8 w-8" /> },
+            ].map((integration) => (
+              <div
+                key={integration.name}
+                className="flex flex-col items-center gap-2 p-4 rounded-xl bg-[#1a1a1a] border border-[#262626] hover:border-[#f59e0b]/30 transition-colors"
+              >
+                <div className="text-zinc-400">{integration.icon}</div>
+                <span className="text-sm font-medium text-zinc-400">{integration.name}</span>
+              </div>
+            ))}
+          </div>
+
+          <p className="text-center mt-8 text-zinc-500">and 20+ more</p>
+        </div>
+      </section>
+
+      {/* Pricing Section */}
+      <section id="pricing" className="py-24 px-4 sm:px-6 lg:px-8">
+        <div className="mx-auto max-w-7xl">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl sm:text-4xl font-bold text-white">Simple, transparent pricing</h2>
+            <p className="mt-4 text-lg text-zinc-400">Start free, upgrade when you need to.</p>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
+            {/* Free */}
+            <div className="p-6 rounded-xl bg-[#1a1a1a] border border-[#262626]">
+              <h3 className="text-lg font-semibold text-white mb-2">Free</h3>
+              <p className="text-zinc-400 text-sm mb-4">For individuals getting started</p>
+              <div className="text-3xl font-bold text-white mb-6">$0</div>
+              <ul className="space-y-3 mb-6">
+                {["5 connected sources", "100 queries/month", "1 workspace", "Basic agent builder", "Community support"].map((feature) => (
+                  <li key={feature} className="flex items-center gap-2 text-sm text-zinc-400">
+                    <Check className="h-4 w-4 text-[#f59e0b]" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <Button className="w-full border border-[#262626] bg-transparent text-white hover:bg-[#1a1a1a]">
+                Get Started
+              </Button>
+            </div>
+
+            {/* Pro */}
+            <div className="p-6 rounded-xl bg-[#1a1a1a] border-2 border-[#f59e0b] relative">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-1 bg-[#f59e0b] text-black text-xs font-semibold rounded-full">
+                Popular
+              </div>
+              <h3 className="text-lg font-semibold text-white mb-2">Pro</h3>
+              <p className="text-zinc-400 text-sm mb-4">For teams scaling their workflow</p>
+              <div className="text-3xl font-bold text-white mb-6">$49<span className="text-lg text-zinc-400 font-normal">/mo</span></div>
+              <ul className="space-y-3 mb-6">
+                {["Unlimited sources", "Unlimited queries", "10 workspaces", "Advanced agent builder", "Priority support", "Custom integrations", "Analytics dashboard"].map((feature) => (
+                  <li key={feature} className="flex items-center gap-2 text-sm text-zinc-400">
+                    <Check className="h-4 w-4 text-[#f59e0b]" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <Button className="w-full bg-[#f59e0b] text-black hover:bg-[#d97706]">
+                Start Free Trial
+              </Button>
+            </div>
+
+            {/* Enterprise */}
+            <div className="p-6 rounded-xl bg-[#1a1a1a] border border-[#262626]">
+              <h3 className="text-lg font-semibold text-white mb-2">Enterprise</h3>
+              <p className="text-zinc-400 text-sm mb-4">For organizations with custom needs</p>
+              <div className="text-3xl font-bold text-white mb-6">Custom</div>
+              <ul className="space-y-3 mb-6">
+                {["Unlimited everything", "SSO & SAML", "Dedicated support", "Custom SLA", "On-premise deployment", "Advanced security", "Training & onboarding"].map((feature) => (
+                  <li key={feature} className="flex items-center gap-2 text-sm text-zinc-400">
+                    <Check className="h-4 w-4 text-[#f59e0b]" />
+                    {feature}
+                  </li>
+                ))}
+              </ul>
+              <Button className="w-full border border-[#262626] bg-transparent text-white hover:bg-[#1a1a1a]">
+                Contact Sales
+              </Button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Testimonials */}
+      <section id="customers" className="py-24 px-4 sm:px-6 lg:px-8 bg-[#141414]">
+        <div className="mx-auto max-w-7xl">
+          <div className="text-center mb-16">
+            <h2 className="text-3xl sm:text-4xl font-bold text-white">Loved by teams everywhere</h2>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              {
+                quote: "Beevr transformed how our team handles customer support. We can now answer complex questions in seconds, not hours.",
+                name: "Sarah Chen",
+                company: "TechFlow Inc",
+              },
+              {
+                quote: "The agent builder is incredibly powerful. We built a workflow that saves us 20 hours per week on data entry.",
+                name: "Marcus Johnson",
+                company: "DataSync",
+              },
+              {
+                quote: "Finally, a tool that actually understands our company's knowledge. Beevr is now our go-to for any team question.",
+                name: "Emily Rodriguez",
+                company: "GrowthLabs",
+              },
+            ].map((testimonial, i) => (
+              <div key={i} className="p-6 rounded-xl bg-[#1a1a1a] border border-[#262626]">
+                <div className="flex gap-1 mb-4">
+                  {[...Array(5)].map((_, j) => (
+                    <Star key={j} className="h-4 w-4 fill-[#f59e0b] text-[#f59e0b]" />
+                  ))}
+                </div>
+                <p className="text-zinc-300 text-sm mb-4">&ldquo;{testimonial.quote}&rdquo;</p>
+                <div className="flex items-center gap-3">
+                  <div className="h-10 w-10 rounded-full bg-[#262626] flex items-center justify-center text-[#f59e0b] font-semibold">
+                    {testimonial.name.split(" ").map(n => n[0]).join("")}
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium text-white">{testimonial.name}</div>
+                    <div className="text-xs text-zinc-500">{testimonial.company}</div>
+                  </div>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -371,312 +484,64 @@ export default function LandingPage() {
       {/* CTA Section */}
       <section className="py-24 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-4xl text-center">
-          <h2 className="text-3xl sm:text-4xl font-bold text-foreground">
-            Ready to give your team superpowers?
-          </h2>
-          <p className="mt-4 text-lg text-muted-foreground">
-            Start free. No credit card required. Set up in minutes.
-          </p>
+          <h2 className="text-3xl sm:text-4xl font-bold text-white">Ready to give your team superpowers?</h2>
+          <p className="mt-4 text-lg text-zinc-400">Start free. No credit card required. Set up in minutes.</p>
           <div className="mt-8 flex flex-col sm:flex-row gap-4 justify-center">
-            <Link href="/signup">
-              <Button size="lg" className="text-base px-8">
-                Start free
-                <ArrowRight className="ml-2 h-4 w-4" />
-              </Button>
-            </Link>
-            <Button size="lg" variant="outline" className="text-base px-8">
-              Talk to sales
+            <Button className="bg-[#f59e0b] text-black hover:bg-[#d97706] text-base px-8">
+              Start Free
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+            <Button variant="ghost" className="border border-[#262626] text-white hover:bg-[#1a1a1a] text-base px-8">
+              Talk to Sales
+              <ChevronRight className="ml-2 h-4 w-4" />
             </Button>
           </div>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-border py-12 px-4 sm:px-6 lg:px-8">
+      <footer className="border-t border-[#262626] py-12 px-4 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-7xl">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
             <div>
               <div className="flex items-center gap-2 mb-4">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary">
-                  <Brain className="h-4 w-4 text-primary-foreground" />
+                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#f59e0b]">
+                  <Brain className="h-4 w-4 text-black" />
                 </div>
-                <span className="text-lg font-semibold">Beevr</span>
+                <span className="text-lg font-semibold text-white">Beevr</span>
               </div>
-              <p className="text-sm text-muted-foreground">
-                Your team&apos;s shared brain with agents that actually do the work.
-              </p>
+              <p className="text-sm text-zinc-500">The shared brain for your team.</p>
             </div>
             <div>
-              <h4 className="font-semibold mb-4">Product</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Features
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Agent Builder
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Integrations
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Pricing
-                  </Link>
-                </li>
+              <h4 className="font-semibold text-white mb-4">Product</h4>
+              <ul className="space-y-2 text-sm text-zinc-400">
+                <li><Link href="#" className="hover:text-white transition-colors">Features</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Integrations</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Pricing</Link></li>
               </ul>
             </div>
             <div>
-              <h4 className="font-semibold mb-4">Company</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    About
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Blog
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Careers
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Contact
-                  </Link>
-                </li>
+              <h4 className="font-semibold text-white mb-4">Company</h4>
+              <ul className="space-y-2 text-sm text-zinc-400">
+                <li><Link href="#" className="hover:text-white transition-colors">About</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Blog</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Careers</Link></li>
               </ul>
             </div>
             <div>
-              <h4 className="font-semibold mb-4">Legal</h4>
-              <ul className="space-y-2 text-sm text-muted-foreground">
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Privacy
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Terms
-                  </Link>
-                </li>
-                <li>
-                  <Link href="#" className="hover:text-foreground">
-                    Security
-                  </Link>
-                </li>
+              <h4 className="font-semibold text-white mb-4">Legal</h4>
+              <ul className="space-y-2 text-sm text-zinc-400">
+                <li><Link href="#" className="hover:text-white transition-colors">Privacy</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Terms</Link></li>
+                <li><Link href="#" className="hover:text-white transition-colors">Security</Link></li>
               </ul>
             </div>
           </div>
-          <div className="mt-12 pt-8 border-t border-border text-center text-sm text-muted-foreground">
+          <div className="mt-12 pt-8 border-t border-[#262626] text-center text-sm text-zinc-500">
             &copy; {new Date().getFullYear()} Beevr. All rights reserved.
           </div>
         </div>
       </footer>
-    </div>
-  );
-}
-
-function FeatureCard({
-  icon,
-  title,
-  description,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  description: string;
-}) {
-  return (
-    <motion.div
-      whileHover={{ y: -4 }}
-      className="bg-card rounded-xl border border-border p-6 hover:shadow-lg transition-shadow"
-    >
-      <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary/10 text-primary mb-4">
-        {icon}
-      </div>
-      <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3>
-      <p className="text-muted-foreground">{description}</p>
-    </motion.div>
-  );
-}
-
-function StepCard({
-  number,
-  title,
-  description,
-}: {
-  number: number;
-  title: string;
-  description: string;
-}) {
-  return (
-    <div className="text-center">
-      <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground font-bold text-lg mx-auto mb-4">
-        {number}
-      </div>
-      <h3 className="text-lg font-semibold text-foreground mb-2">{title}</h3>
-      <p className="text-sm text-muted-foreground">{description}</p>
-    </div>
-  );
-}
-
-function IntegrationBadge({
-  icon,
-  name,
-}: {
-  icon: React.ReactNode;
-  name: string;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2 p-4 rounded-xl bg-card border border-border hover:border-primary/50 transition-colors">
-      <div className="text-muted-foreground">{icon}</div>
-      <span className="text-sm font-medium">{name}</span>
-    </div>
-  );
-}
-
-function ProductPreview() {
-  return (
-    <div className="relative rounded-2xl border border-border bg-card shadow-2xl overflow-hidden">
-      {/* Browser chrome */}
-      <div className="flex items-center gap-2 px-4 py-3 border-b border-border bg-muted/50">
-        <div className="flex gap-1.5">
-          <div className="h-3 w-3 rounded-full bg-red-400" />
-          <div className="h-3 w-3 rounded-full bg-yellow-400" />
-          <div className="h-3 w-3 rounded-full bg-green-400" />
-        </div>
-        <div className="flex-1 flex justify-center">
-          <div className="px-4 py-1 rounded-md bg-background text-sm text-muted-foreground">
-            app.beevr.io
-          </div>
-        </div>
-      </div>
-
-      {/* App Preview */}
-      <div className="flex h-[500px]">
-        {/* Sidebar */}
-        <div className="w-56 border-r border-border bg-sidebar p-4 hidden md:block">
-          <div className="flex items-center gap-2 mb-6">
-            <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-              <Brain className="h-4 w-4 text-primary-foreground" />
-            </div>
-            <span className="font-semibold text-sidebar-foreground">Acme Inc</span>
-          </div>
-          <nav className="space-y-1">
-            {[
-              { name: "Home", active: false },
-              { name: "Brain", active: true },
-              { name: "Team Spaces", active: false },
-              { name: "Docs", active: false },
-              { name: "Agents", active: false },
-              { name: "Approvals", active: false },
-            ].map((item) => (
-              <div
-                key={item.name}
-                className={`px-3 py-2 rounded-lg text-sm ${
-                  item.active
-                    ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                    : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50"
-                }`}
-              >
-                {item.name}
-              </div>
-            ))}
-          </nav>
-        </div>
-
-        {/* Main Content */}
-        <div className="flex-1 p-6 overflow-hidden">
-          <div className="mb-6">
-            <h2 className="text-xl font-semibold text-foreground mb-1">
-              Ask your company brain
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              Search across all your connected data sources
-            </p>
-          </div>
-
-          {/* Chat Interface Preview */}
-          <div className="space-y-4">
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.8 }}
-              className="flex justify-end"
-            >
-              <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-2 max-w-md">
-                What are customers complaining about this week?
-              </div>
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 1.2 }}
-              className="flex gap-3"
-            >
-              <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                <Brain className="h-4 w-4 text-primary" />
-              </div>
-              <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3 max-w-lg">
-                <p className="text-sm mb-3">
-                  Based on your support inbox and Slack channels, customers are
-                  mostly complaining about:
-                </p>
-                <div className="space-y-2">
-                  {[
-                    { issue: "Onboarding delays", count: 6 },
-                    { issue: "Billing confusion", count: 4 },
-                    { issue: "Missing admin permissions", count: 3 },
-                  ].map((item) => (
-                    <div
-                      key={item.issue}
-                      className="flex items-center gap-2 text-sm"
-                    >
-                      <CheckCircle2 className="h-4 w-4 text-success" />
-                      <span>{item.issue}</span>
-                      <span className="text-muted-foreground">
-                        ({item.count} mentions)
-                      </span>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 flex gap-2">
-                  <Button size="sm" variant="secondary">
-                    <Workflow className="h-3 w-3 mr-1" />
-                    Create Agent
-                  </Button>
-                  <Button size="sm" variant="outline">
-                    View Sources
-                  </Button>
-                </div>
-              </div>
-            </motion.div>
-          </div>
-
-          {/* Sources panel hint */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 1.6 }}
-            className="mt-6 flex items-center gap-2 text-xs text-muted-foreground"
-          >
-            <span>Sources:</span>
-            <span className="px-2 py-1 rounded bg-muted">Gmail: Support inbox</span>
-            <span className="px-2 py-1 rounded bg-muted">Slack: #support</span>
-            <span className="px-2 py-1 rounded bg-muted">Notion: FAQ</span>
-          </motion.div>
-        </div>
-      </div>
     </div>
   );
 }
