@@ -28,6 +28,7 @@ import {
   ChevronDown,
   X,
   Loader2,
+  Plug,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -51,10 +52,11 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import { ComposioToolPicker } from "@/components/composio-tool-picker";
 
 interface WorkflowNode {
   id: string;
-  type: "trigger" | "query" | "reasoning" | "condition" | "action" | "approval" | "end";
+  type: "trigger" | "query" | "reasoning" | "condition" | "action" | "approval" | "end" | "composio";
   name: string;
   description: string;
   status: "idle" | "running" | "success" | "error" | "skipped";
@@ -81,6 +83,13 @@ interface AgentResponse {
     risk?: WorkflowNode["risk"];
     config?: Record<string, unknown>;
   }>;
+}
+
+interface ComposioNodeConfig extends Record<string, unknown> {
+  toolName?: string;
+  connectionId?: string;
+  parameters?: Record<string, unknown>;
+  outputMapping?: Record<string, string>;
 }
 
 const initialNodes: WorkflowNode[] = [
@@ -149,6 +158,7 @@ const nodeLibrary = [
   { type: "condition", name: "Condition", items: ["If/else", "Switch", "Filter", "Match pattern"] },
   { type: "action", name: "Action", items: ["Draft email", "Send email", "Post Slack", "Create doc", "Update CRM"] },
   { type: "approval", name: "Approval", items: ["Human approval", "Manager approval", "Auto-approve if low risk"] },
+  { type: "composio", name: "Composio", items: ["Send Gmail", "Read Emails", "Search Emails", "Create Jira Issue", "Update Issue", "Google Calendar Event", "Notion Page", "Google Sheets Row"] },
 ];
 
 const getRiskColor = (risk: string) => {
@@ -171,6 +181,7 @@ const getNodeIcon = (type: string) => {
     case "action": return <Mail className="h-4 w-4" />;
     case "approval": return <AlertTriangle className="h-4 w-4" />;
     case "end": return <CheckCircle2 className="h-4 w-4" />;
+    case "composio": return <Plug className="h-4 w-4" />;
     default: return <Settings className="h-4 w-4" />;
   }
 };
@@ -207,7 +218,7 @@ const getAgentStatusBadge = (status: string) => {
 };
 
 const isWorkflowNodeType = (type: string): type is WorkflowNode["type"] =>
-  ["trigger", "query", "reasoning", "condition", "action", "approval", "end"].includes(type);
+  ["trigger", "query", "reasoning", "condition", "action", "approval", "end", "composio"].includes(type);
 
 const isWorkflowNodeStatus = (status: string): status is WorkflowNode["status"] =>
   ["idle", "running", "success", "error", "skipped"].includes(status);
@@ -227,6 +238,7 @@ export default function AgentCanvasPage() {
   const [agentStatus, setAgentStatus] = useState("draft");
   const [showPromptEditor, setShowPromptEditor] = useState(false);
   const [prompt, setPrompt] = useState("Only include enterprise customers.");
+  const [showComposioPicker, setShowComposioPicker] = useState(false);
   const [testLogs, setTestLogs] = useState<string[]>([
     "Ready to run a dry test.",
   ]);
@@ -321,7 +333,7 @@ export default function AgentCanvasPage() {
       status: "idle",
       risk: "green",
     };
-    
+
     const updatedNodes = [...nodes];
     const insertIndex = nodes.findIndex((n) => n.name === "Check Urgency");
     if (insertIndex !== -1) {
@@ -329,6 +341,29 @@ export default function AgentCanvasPage() {
     }
     setNodes(updatedNodes);
     setShowPromptEditor(false);
+  };
+
+  const handleComposioNodeSelect = (item: string) => {
+    const newNode: WorkflowNode = {
+      id: Date.now().toString(),
+      type: "composio",
+      name: item,
+      description: `Composio action: ${item}`,
+      status: "idle",
+      risk: "yellow",
+      config: {
+        toolName: item,
+        parameters: {},
+        outputMapping: {},
+      } as ComposioNodeConfig,
+    };
+    setNodes((prev) => [...prev, newNode]);
+    setSelectedNode(newNode);
+    setShowComposioPicker(false);
+  };
+
+  const handleAddComposioNode = (item: string) => {
+    setShowComposioPicker(true);
   };
 
   return (
@@ -447,7 +482,8 @@ export default function AgentCanvasPage() {
                       {category.items.map((item) => (
                         <button
                           key={item}
-                          className="w-full flex items-center gap-2 p-2 rounded-lg text-sm text-left hover:bg-muted transition-colors"
+                          onClick={() => category.type === "composio" ? handleAddComposioNode(item) : undefined}
+                          className={`w-full flex items-center gap-2 p-2 rounded-lg text-sm text-left hover:bg-muted transition-colors ${category.type === "composio" ? "text-primary" : ""}`}
                         >
                           {getNodeIcon(category.type)}
                           {item}
@@ -473,7 +509,7 @@ export default function AgentCanvasPage() {
                     selectedNode?.id === node.id
                       ? "border-primary ring-2 ring-primary/20"
                       : "border-border hover:border-primary/50"
-                  } ${node.status === "running" ? "ring-2 ring-primary/50" : ""}`}
+                  } ${node.status === "running" ? "ring-2 ring-primary/50" : ""} ${node.type === "composio" ? "border-primary/30 bg-primary/5" : ""}`}
                 >
                   <div className="flex items-center gap-3">
                     <div className={`flex h-10 w-10 items-center justify-center rounded-lg ${getRiskColor(node.risk)}`}>
@@ -589,6 +625,62 @@ export default function AgentCanvasPage() {
                   <div className="flex items-center justify-between">
                     <Label>Approval required</Label>
                     <Switch defaultChecked />
+                  </div>
+                </>
+              )}
+
+              {selectedNode.type === "composio" && (
+                <>
+                  <div>
+                    <Label>Tool</Label>
+                    <Input
+                      value={(selectedNode.config as ComposioNodeConfig)?.toolName || ""}
+                      readOnly
+                      className="mt-2 bg-muted"
+                      placeholder="Select a tool"
+                    />
+                  </div>
+
+                  <div>
+                    <Label>Connection</Label>
+                    <Select defaultValue="default">
+                      <SelectTrigger className="mt-2">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="default">Default Account</SelectItem>
+                        <SelectItem value="gmail">Gmail Account</SelectItem>
+                        <SelectItem value="slack">Slack Workspace</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  <div>
+                    <Label>Parameters</Label>
+                    <Textarea
+                      defaultValue={JSON.stringify((selectedNode.config as ComposioNodeConfig)?.parameters || {}, null, 2)}
+                      className="mt-2 font-mono text-xs h-32"
+                      placeholder="{}"
+                    />
+                  </div>
+
+                  <div>
+                    <Label>Output Mapping</Label>
+                    <Textarea
+                      defaultValue={JSON.stringify((selectedNode.config as ComposioNodeConfig)?.outputMapping || {}, null, 2)}
+                      className="mt-2 font-mono text-xs h-24"
+                      placeholder="{}"
+                    />
+                  </div>
+
+                  <div className="p-3 rounded-lg bg-muted space-y-2">
+                    <div className="flex items-center justify-between">
+                      <Label className="text-xs">Test this tool</Label>
+                      <Button variant="outline" size="sm" className="h-7 text-xs">
+                        <Play className="h-3 w-3 mr-1" />
+                        Run
+                      </Button>
+                    </div>
                   </div>
                 </>
               )}
@@ -731,6 +823,13 @@ export default function AgentCanvasPage() {
           </Card>
         </div>
       )}
+
+      {/* Composio Tool Picker */}
+      <ComposioToolPicker
+        open={showComposioPicker}
+        onOpenChange={setShowComposioPicker}
+        onSelectTool={handleComposioNodeSelect}
+      />
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Brain, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { createClient } from "@/lib/supabase/client";
+import { createClient, isSupabaseConfigured } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
@@ -22,6 +22,12 @@ export default function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
+
+    if (!isSupabaseConfigured) {
+      setError("Supabase auth is not configured for this deployment.");
+      setIsLoading(false);
+      return;
+    }
 
     const supabase = createClient();
 
@@ -43,6 +49,12 @@ export default function LoginPage() {
   const handleGoogleLogin = async () => {
     setIsLoading(true);
     setError(null);
+
+    if (!isSupabaseConfigured) {
+      setError("Supabase Google auth is not configured for this deployment.");
+      setIsLoading(false);
+      return;
+    }
 
     const supabase = createClient();
 

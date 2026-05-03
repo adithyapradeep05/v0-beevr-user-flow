@@ -251,8 +251,9 @@ const nav = [
   ["Access & Safety", [["Approvals", "/docs/approvals"], ["Activity logs", "/docs/activity-logs"], ["Examples", "/docs/examples"]]],
 ] as const;
 
-export default function DocsPage({ params }: { params: { slug?: string[] } }) {
-  const slug = params.slug?.join("/") || "";
+export default async function DocsPage({ params }: { params: Promise<{ slug?: string[] }> }) {
+  const { slug: slugParts } = await params;
+  const slug = slugParts?.join("/") || "";
   const page = docs[slug];
 
   return (
