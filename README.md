@@ -1,35 +1,98 @@
-# v0-beevr-user-flow
+# Beevr
 
-This is a [Next.js](https://nextjs.org) project bootstrapped with [v0](https://v0.app).
+AI-powered workspace for teams — ask questions across company data, automate workflows, and build intelligent agents.
 
-## Built with v0
+## Tech Stack
 
-This repository is linked to a [v0](https://v0.app) project. You can continue developing by visiting the link below -- start new chats to make changes, and v0 will push commits directly to this repo. Every merge to `main` will automatically deploy.
+- **Framework**: Next.js 16 (App Router)
+- **Auth**: Supabase (OAuth, email/password, session management)
+- **Database**: Supabase (PostgreSQL)
+- **UI**: shadcn/ui + Radix UI + Tailwind CSS v4
+- **Icons**: Lucide React
 
-[Continue working on v0 →](https://v0.app/chat/projects/prj_Up01ivmrpQCopunAkPsw4HJ8S7wx)
+## Features
+
+### Dashboard
+- **Brain** — Chat interface with session-based RAG for company knowledge
+- **Documents** — File upload, indexing, and semantic search
+- **Agents** — Build and deploy AI agents with custom workflows
+- **Collections** — Organize sources and documents
+- **Sources** — Connect data integrations
+- **Teams** — Workspace members and permissions
+- **Settings** — Workspace and profile configuration
+- **Approvals** — Review and approve agent actions
+- **Activity** — Audit log of workspace events
+
+### Auth & Onboarding
+- Email/password and OAuth (Google, GitHub)
+- Multi-step onboarding: profile → workspace → data source → demo data
+- Role-based workspace access (owner, admin, member)
 
 ## Getting Started
 
-First, run the development server:
-
 ```bash
+# Install dependencies
+npm install
+
+# Set up environment variables
+cp .env.example .env.local
+# Fill in your Supabase project URL and anon key
+
+# Run development server
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Environment Variables
 
-## Learn More
+```env
+NEXT_PUBLIC_SUPABASE_URL=your-project-url
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
 
-To learn more, take a look at the following resources:
+## Database Schema
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-- [v0 Documentation](https://v0.app/docs) - learn about v0 and how to use it.
+Key tables:
+- `profiles` — User profiles linked to auth
+- `workspaces` — Team workspaces
+- `workspace_members` — Workspace membership with roles
+- `brain_sessions` — Chat sessions
+- `brain_messages` — Chat messages with embeddings
+- `documents` — Uploaded files and metadata
+- `collections` — Document groupings
+- `sources` — Data integrations
+- `agents` — AI agent configurations
+- `composio_connections` — Tool integrations
 
-<a href="https://v0.app/chat/api/kiro/clone/adithyapradeep05/v0-beevr-user-flow" alt="Open in Kiro"><img src="https://pdgvvgmkdvyeydso.public.blob.vercel-storage.com/open%20in%20kiro.svg?sanitize=true" /></a>
+## Project Structure
+
+```
+app/
+├── (app)/           # Authenticated app routes
+│   └── dashboard/   # Dashboard pages
+├── (auth)/          # Auth pages (login, signup)
+├── onboarding/     # Onboarding flow
+├── api/             # API routes
+├── page.tsx         # Landing page
+└── layout.tsx       # Root layout
+
+components/
+├── ui/              # shadcn/ui components
+├── dashboard/      # Dashboard-specific components
+└── onboarding/     # Onboarding components
+
+lib/
+├── supabase/        # Supabase client utilities
+└── utils.ts         # Helpers (cn, etc.)
+
+hooks/               # Custom React hooks
+```
+
+## Deploy
+
+Deployed on Vercel. Push to `main` to trigger deployment.
+
+## Related
+
+- [v0 Project](https://v0.app/chat/projects/prj_Up01ivmrpQCopunAkPsw4HJ8S7wx) — Continue development with v0
