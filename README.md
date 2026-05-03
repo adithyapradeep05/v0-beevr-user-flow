@@ -92,7 +92,3 @@ hooks/               # Custom React hooks
 ## Deploy
 
 Deployed on Vercel. Push to `main` to trigger deployment.
-
-## Related
-
-- [v0 Project](https://v0.app/chat/projects/prj_Up01ivmrpQCopunAkPsw4HJ8S7wx) — Continue development with v0
