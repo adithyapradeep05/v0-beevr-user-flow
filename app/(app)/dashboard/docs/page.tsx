@@ -1,412 +1,245 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import {
-  FileText,
   Upload,
-  FolderOpen,
-  Link2,
-  Search,
-  Filter,
-  MoreHorizontal,
-  Eye,
-  Share2,
-  Trash2,
-  RefreshCw,
-  MessageSquare,
-  ChevronDown,
-  Check,
-  File,
+  CloudUpload,
+  FileText,
   FileSpreadsheet,
   FileCode,
-  Clock,
-  User,
-  Users,
-  Globe,
-  Lock,
+  File,
+  MoreHorizontal,
+  MessageSquare,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
+import { Progress } from "@/components/ui/progress";
+import { Sidebar } from "@/components/Sidebar";
 
-const documents = [
+type DocStatus = "indexed" | "processing" | "failed";
+type FileType = "pdf" | "docx" | "txt" | "md" | "notion" | "gmail";
+
+interface Document {
+  id: string;
+  title: string;
+  type: FileType;
+  team: string;
+  status: DocStatus;
+  tags: string[];
+}
+
+const documents: Document[] = [
   {
     id: "1",
-    name: "Sales Playbook v2",
+    title: "Customer Support FAQ 2024",
     type: "pdf",
-    team: "Sales",
-    owner: "Animesh",
-    tags: ["sales", "onboarding"],
-    visibility: "team",
+    team: "Support",
     status: "indexed",
-    lastIndexed: "2 hours ago",
+    tags: ["customer", "faq"],
   },
   {
     id: "2",
-    name: "Support FAQ",
-    type: "doc",
-    team: "Support",
-    owner: "Sarah",
-    tags: ["support", "faq"],
-    visibility: "org",
+    title: "Product Launch Plan Q2",
+    type: "notion",
+    team: "Marketing",
     status: "indexed",
-    lastIndexed: "1 day ago",
+    tags: ["product", "launch"],
   },
   {
     id: "3",
-    name: "Pricing Sheet Q2",
-    type: "xlsx",
-    team: "Sales",
-    owner: "John",
-    tags: ["pricing", "sales"],
-    visibility: "private",
-    status: "indexed",
-    lastIndexed: "3 days ago",
+    title: "Onboarding Guide",
+    type: "docx",
+    team: "HR",
+    status: "processing",
+    tags: ["onboarding"],
   },
   {
     id: "4",
-    name: "Product Roadmap",
-    type: "doc",
-    team: "Product",
-    owner: "Mike",
-    tags: ["product", "roadmap"],
-    visibility: "org",
-    status: "indexing",
-    lastIndexed: "Just now",
+    title: "Sales Playbook",
+    type: "pdf",
+    team: "Sales",
+    status: "indexed",
+    tags: ["sales", "playbook"],
   },
   {
     id: "5",
-    name: "Onboarding Guide",
-    type: "pdf",
-    team: "Support",
-    owner: "Sarah",
-    tags: ["onboarding", "support"],
-    visibility: "org",
+    title: "API Documentation",
+    type: "md",
+    team: "Engineering",
     status: "indexed",
-    lastIndexed: "5 days ago",
+    tags: ["api", "tech"],
   },
   {
     id: "6",
-    name: "API Documentation",
-    type: "md",
-    team: "Engineering",
-    owner: "Dev",
-    tags: ["api", "technical"],
-    visibility: "team",
-    status: "indexed",
-    lastIndexed: "1 week ago",
+    title: "Q4 Financial Summary",
+    type: "txt",
+    team: "Finance",
+    status: "failed",
+    tags: ["finance"],
   },
 ];
 
-const getFileIcon = (type: string) => {
-  switch (type) {
-    case "pdf":
-      return <FileText className="h-5 w-5 text-red-500" />;
-    case "doc":
-      return <FileText className="h-5 w-5 text-blue-500" />;
-    case "xlsx":
-      return <FileSpreadsheet className="h-5 w-5 text-green-500" />;
-    case "md":
-      return <FileCode className="h-5 w-5 text-purple-500" />;
-    default:
-      return <File className="h-5 w-5 text-muted-foreground" />;
-  }
+const fileTypeIcons: Record<FileType, React.ReactNode> = {
+  pdf: <FileText className="h-5 w-5 text-red-500" />,
+  docx: <FileText className="h-5 w-5 text-blue-500" />,
+  txt: <File className="h-5 w-5 text-zinc-400" />,
+  md: <FileCode className="h-5 w-5 text-purple-500" />,
+  notion: <FileText className="h-5 w-5 text-orange-500" />,
+  gmail: <FileText className="h-5 w-5 text-blue-400" />,
 };
 
-const getVisibilityIcon = (visibility: string) => {
-  switch (visibility) {
-    case "private":
-      return <Lock className="h-3 w-3" />;
-    case "team":
-      return <Users className="h-3 w-3" />;
-    case "org":
-      return <Globe className="h-3 w-3" />;
-    default:
-      return null;
-  }
+const fileTypeLabels: Record<FileType, string> = {
+  pdf: "PDF",
+  docx: "DOCX",
+  txt: "TXT",
+  md: "MD",
+  notion: "Notion",
+  gmail: "Gmail",
 };
 
-export default function DocsPage() {
-  const [searchQuery, setSearchQuery] = useState("");
-  const [teamFilter, setTeamFilter] = useState("all");
-  const [selectedDocs, setSelectedDocs] = useState<string[]>([]);
+const statusConfig: Record<
+  DocStatus,
+  { label: string; className: string; icon: React.ReactNode }
+> = {
+  indexed: {
+    label: "Indexed",
+    className: "bg-emerald-500/10 text-emerald-500 border-emerald-500/30",
+    icon: <CheckCircle2 className="h-3 w-3 mr-1" />,
+  },
+  processing: {
+    label: "Processing",
+    className: "bg-amber-500/10 text-amber-500 border-amber-500/30",
+    icon: <Loader2 className="h-3 w-3 mr-1 animate-spin" />,
+  },
+  failed: {
+    label: "Failed",
+    className: "bg-red-500/10 text-red-500 border-red-500/30",
+    icon: <AlertCircle className="h-3 w-3 mr-1" />,
+  },
+};
 
-  const filteredDocs = documents.filter((doc) => {
-    const matchesSearch = doc.name
-      .toLowerCase()
-      .includes(searchQuery.toLowerCase());
-    const matchesTeam = teamFilter === "all" || doc.team === teamFilter;
-    return matchesSearch && matchesTeam;
-  });
+const indexingSteps = ["Uploaded", "Extracting", "Chunking", "Embedding", "Ready"];
 
-  const toggleSelect = (id: string) => {
-    setSelectedDocs((prev) =>
-      prev.includes(id) ? prev.filter((d) => d !== id) : [...prev, id]
-    );
-  };
+function IndexingProgress({ currentStep }: { currentStep: number }) {
+  return (
+    <div className="space-y-3 p-4 bg-[#141414] rounded-lg border border-[#262626]">
+      <div className="flex items-center justify-between text-xs text-zinc-400">
+        <span>Indexing progress</span>
+        <span>{Math.round(((currentStep + 1) / indexingSteps.length) * 100)}%</span>
+      </div>
+      <Progress
+        value={((currentStep + 1) / indexingSteps.length) * 100}
+        className="h-1.5"
+      />
+      <div className="flex items-center justify-between">
+        {indexingSteps.map((step, i) => (
+          <div
+            key={step}
+            className={`text-xs ${
+              i <= currentStep ? "text-amber-500" : "text-zinc-600"
+            }`}
+          >
+            {step}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-  const toggleSelectAll = () => {
-    if (selectedDocs.length === filteredDocs.length) {
-      setSelectedDocs([]);
-    } else {
-      setSelectedDocs(filteredDocs.map((d) => d.id));
-    }
-  };
+function DocumentCard({ doc }: { doc: Document }) {
+  const status = statusConfig[doc.status];
 
   return (
-    <div className="p-6">
+    <div className="bg-[#1a1a1a] rounded-lg border border-[#262626] p-4 space-y-3 hover:border-[#393939] transition-colors">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <h1 className="text-2xl font-bold text-foreground">Docs</h1>
-          <p className="text-muted-foreground">
-            Browse, upload, and manage your documents
-          </p>
+      <div className="flex items-start justify-between">
+        <div className="flex items-center gap-3">
+          {fileTypeIcons[doc.type]}
+          <div>
+            <h3 className="text-sm font-medium text-white">{doc.title}</h3>
+            <p className="text-xs text-zinc-500">
+              {fileTypeLabels[doc.type]} · {doc.team}
+            </p>
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline">
-            <FolderOpen className="h-4 w-4 mr-2" />
-            Create collection
-          </Button>
-          <Button variant="outline">
-            <Link2 className="h-4 w-4 mr-2" />
-            Connect source
-          </Button>
-          <Link href="/dashboard/docs/upload">
-            <Button>
-              <Upload className="h-4 w-4 mr-2" />
-              Upload
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search documents..."
-            className="pl-9"
-          />
-        </div>
-        <Select value={teamFilter} onValueChange={setTeamFilter}>
-          <SelectTrigger className="w-40">
-            <SelectValue placeholder="All teams" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All teams</SelectItem>
-            <SelectItem value="Sales">Sales</SelectItem>
-            <SelectItem value="Support">Support</SelectItem>
-            <SelectItem value="Product">Product</SelectItem>
-            <SelectItem value="Engineering">Engineering</SelectItem>
-          </SelectContent>
-        </Select>
-        <Button variant="outline">
-          <Filter className="h-4 w-4 mr-2" />
-          More filters
+        <Button variant="ghost" size="icon" className="h-8 w-8">
+          <MoreHorizontal className="h-4 w-4 text-zinc-500" />
         </Button>
       </div>
 
-      {/* Bulk actions */}
-      {selectedDocs.length > 0 && (
-        <div className="flex items-center gap-3 p-3 mb-4 rounded-lg bg-muted">
-          <span className="text-sm font-medium">
-            {selectedDocs.length} selected
-          </span>
-          <Button size="sm" variant="outline">
-            <Share2 className="h-3 w-3 mr-1" />
-            Share
-          </Button>
-          <Button size="sm" variant="outline">
-            <FolderOpen className="h-3 w-3 mr-1" />
-            Move
-          </Button>
-          <Button size="sm" variant="outline" className="text-destructive">
-            <Trash2 className="h-3 w-3 mr-1" />
-            Delete
-          </Button>
-        </div>
-      )}
+      {/* Status Badge */}
+      <Badge
+        variant="outline"
+        className={`${status.className} text-xs w-fit`}
+      >
+        {status.icon}
+        {status.label}
+      </Badge>
 
-      {/* Table */}
-      <div className="rounded-xl border border-border overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full">
-            <thead>
-              <tr className="bg-muted/50 border-b border-border">
-                <th className="px-4 py-3 text-left">
-                  <button
-                    onClick={toggleSelectAll}
-                    className={`h-4 w-4 rounded border flex items-center justify-center transition-colors ${
-                      selectedDocs.length === filteredDocs.length &&
-                      filteredDocs.length > 0
-                        ? "bg-primary border-primary text-primary-foreground"
-                        : "border-border hover:border-primary"
-                    }`}
-                  >
-                    {selectedDocs.length === filteredDocs.length &&
-                      filteredDocs.length > 0 && (
-                        <Check className="h-3 w-3" />
-                      )}
-                  </button>
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground">
-                  Name
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground hidden md:table-cell">
-                  Team
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground hidden lg:table-cell">
-                  Owner
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground hidden sm:table-cell">
-                  Tags
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground hidden xl:table-cell">
-                  Visibility
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground hidden xl:table-cell">
-                  Status
-                </th>
-                <th className="px-4 py-3 text-left text-sm font-medium text-muted-foreground hidden lg:table-cell">
-                  Last Indexed
-                </th>
-                <th className="px-4 py-3 text-right text-sm font-medium text-muted-foreground">
-                  Actions
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredDocs.map((doc) => (
-                <tr
-                  key={doc.id}
-                  className="border-b border-border last:border-0 hover:bg-muted/30 transition-colors"
-                >
-                  <td className="px-4 py-3">
-                    <button
-                      onClick={() => toggleSelect(doc.id)}
-                      className={`h-4 w-4 rounded border flex items-center justify-center transition-colors ${
-                        selectedDocs.includes(doc.id)
-                          ? "bg-primary border-primary text-primary-foreground"
-                          : "border-border hover:border-primary"
-                      }`}
-                    >
-                      {selectedDocs.includes(doc.id) && (
-                        <Check className="h-3 w-3" />
-                      )}
-                    </button>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/dashboard/docs/${doc.id}`}
-                      className="flex items-center gap-3 hover:text-primary transition-colors"
-                    >
-                      {getFileIcon(doc.type)}
-                      <span className="font-medium">{doc.name}</span>
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground hidden md:table-cell">
-                    {doc.team}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground hidden lg:table-cell">
-                    {doc.owner}
-                  </td>
-                  <td className="px-4 py-3 hidden sm:table-cell">
-                    <div className="flex gap-1">
-                      {doc.tags.slice(0, 2).map((tag) => (
-                        <Badge key={tag} variant="secondary" className="text-xs">
-                          {tag}
-                        </Badge>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 hidden xl:table-cell">
-                    <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                      {getVisibilityIcon(doc.visibility)}
-                      <span className="capitalize">{doc.visibility}</span>
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 hidden xl:table-cell">
-                    <Badge
-                      variant={
-                        doc.status === "indexed" ? "secondary" : "outline"
-                      }
-                      className={
-                        doc.status === "indexing"
-                          ? "bg-warning/20 text-warning border-warning/50"
-                          : ""
-                      }
-                    >
-                      {doc.status === "indexing" && (
-                        <RefreshCw className="h-3 w-3 mr-1 animate-spin" />
-                      )}
-                      {doc.status}
-                    </Badge>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-muted-foreground hidden lg:table-cell">
-                    <div className="flex items-center gap-1">
-                      <Clock className="h-3 w-3" />
-                      {doc.lastIndexed}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button variant="ghost" size="icon">
-                          <MoreHorizontal className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>
-                          <MessageSquare className="h-4 w-4 mr-2" />
-                          Ask
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Eye className="h-4 w-4 mr-2" />
-                          View
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <Share2 className="h-4 w-4 mr-2" />
-                          Share
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <FolderOpen className="h-4 w-4 mr-2" />
-                          Move
-                        </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          <RefreshCw className="h-4 w-4 mr-2" />
-                          Re-index
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem className="text-destructive">
-                          <Trash2 className="h-4 w-4 mr-2" />
-                          Delete
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Tags */}
+      <div className="flex flex-wrap gap-1.5">
+        {doc.tags.map((tag) => (
+          <span
+            key={tag}
+            className="px-2 py-0.5 text-xs rounded-full bg-[#262626] text-zinc-400"
+          >
+            #{tag}
+          </span>
+        ))}
+      </div>
+
+      {/* Ask button */}
+      <Button variant="outline" size="sm" className="w-full mt-2">
+        <MessageSquare className="h-3 w-3 mr-2" />
+        Ask about this
+      </Button>
+    </div>
+  );
+}
+
+export default function DocsPage() {
+  const [scope, setScope] = useState("all");
+
+  return (
+    <div className="flex min-h-screen bg-[#0a0a0a]">
+      <Sidebar currentScope={scope} onScopeChange={setScope} />
+
+      {/* Main content */}
+      <div className="flex-1 flex flex-col">
+        {/* Top bar */}
+        <header className="flex items-center justify-between px-6 py-4 border-b border-[#262626]">
+          <h1 className="text-xl font-semibold text-white">Documents</h1>
+          <Button className="bg-amber-500 hover:bg-amber-600 text-black">
+            <Upload className="h-4 w-4 mr-2" />
+            Upload
+          </Button>
+        </header>
+
+        <div className="flex-1 p-6 space-y-6 overflow-y-auto">
+          {/* Upload zone */}
+          <div className="border-2 border-dashed border-[#262626] rounded-xl p-8 text-center hover:border-amber-500/50 transition-colors cursor-pointer">
+            <CloudUpload className="h-12 w-12 text-zinc-500 mx-auto mb-4" />
+            <p className="text-sm text-zinc-400 mb-2">
+              Drop files here or click to upload
+            </p>
+            <p className="text-xs text-zinc-600">
+              Supports: PDF, DOCX, TXT, MD, Notion, Gmail
+            </p>
+          </div>
+
+          {/* Indexing progress for current document */}
+          <IndexingProgress currentStep={2} />
+
+          {/* Document grid */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {documents.map((doc) => (
+              <DocumentCard key={doc.id} doc={doc} />
+            ))}
+          </div>
         </div>
       </div>
     </div>
