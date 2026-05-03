@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   Database,
   Plus,
@@ -21,6 +21,7 @@ import {
   Ticket,
   CreditCard,
   ExternalLink,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -33,109 +34,211 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { useRouter, useSearchParams } from "next/navigation";
+import { createClient } from "@/lib/supabase/client";
 
-const connectedSources = [
+interface Source {
+  id: string;
+  type: "google" | "slack" | "notion";
+  status: "active" | "error" | "disconnected";
+  metadata: Record<string, unknown>;
+  last_sync_at: string | null;
+  sync_errors: number;
+  created_at: string;
+}
+
+const sourceConfig: Record<
+  string,
   {
-    id: "drive",
-    name: "Google Drive",
+    name: string;
+    icon: React.ElementType;
+    color: string;
+    authUrl: string;
+    syncUrl: string;
+    description: string;
+  }
+> = {
+  google: {
+    name: "Google Drive & Gmail",
     icon: HardDrive,
     color: "bg-blue-500",
-    status: "connected",
-    indexed: 156,
-    lastSync: "10 minutes ago",
-    errors: 0,
+    authUrl: "/api/sources/google/auth",
+    syncUrl: "/api/sources/google/sync",
+    description: "Sync Drive files and Gmail emails",
   },
-  {
-    id: "slack",
+  slack: {
     name: "Slack",
     icon: MessageSquare,
     color: "bg-purple-500",
-    status: "connected",
-    indexed: 2340,
-    lastSync: "5 minutes ago",
-    errors: 0,
+    authUrl: "/api/sources/slack/auth",
+    syncUrl: "/api/sources/slack/sync",
+    description: "Sync Slack channels and messages",
   },
-  {
-    id: "gmail",
-    name: "Gmail",
-    icon: Mail,
-    color: "bg-red-500",
-    status: "connected",
-    indexed: 892,
-    lastSync: "15 minutes ago",
-    errors: 2,
-  },
-  {
-    id: "notion",
+  notion: {
     name: "Notion",
     icon: FileText,
     color: "bg-gray-800",
-    status: "connected",
-    indexed: 67,
-    lastSync: "1 hour ago",
-    errors: 0,
+    authUrl: "/api/sources/notion/auth",
+    syncUrl: "/api/sources/notion/sync",
+    description: "Sync Notion pages and databases",
   },
-];
-
-const availableSources = [
-  {
-    id: "hubspot",
+  hubspot: {
     name: "HubSpot",
     icon: LayoutGrid,
     color: "bg-orange-500",
-    status: "available",
+    authUrl: "",
+    syncUrl: "",
     description: "CRM contacts, deals, and activities",
   },
-  {
-    id: "salesforce",
+  salesforce: {
     name: "Salesforce",
     icon: Zap,
     color: "bg-blue-600",
-    status: "coming",
+    authUrl: "",
+    syncUrl: "",
     description: "CRM and sales pipeline data",
   },
-  {
-    id: "linear",
+  linear: {
     name: "Linear",
     icon: LineChart,
     color: "bg-indigo-500",
-    status: "coming",
+    authUrl: "",
+    syncUrl: "",
     description: "Issues, projects, and roadmaps",
   },
-  {
-    id: "jira",
-    name: "Jira",
-    icon: GitBranch,
-    color: "bg-blue-700",
-    status: "coming",
-    description: "Issues and project tracking",
-  },
-  {
-    id: "zendesk",
-    name: "Zendesk",
-    icon: Ticket,
-    color: "bg-green-600",
-    status: "coming",
-    description: "Support tickets and customer data",
-  },
-  {
-    id: "stripe",
-    name: "Stripe",
-    icon: CreditCard,
-    color: "bg-purple-600",
-    status: "coming",
-    description: "Payment and subscription data",
-  },
-];
+};
 
 export default function SourcesPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const [sources, setSources] = useState<Source[]>([]);
   const [syncingSource, setSyncingSource] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [connectingSource, setConnectingSource] = useState<string | null>(null);
+  const supabase = createClient();
+
+  // Show connection success/error messages
+  useEffect(() => {
+    const connected = searchParams.get("connected");
+    const error = searchParams.get("error");
+
+    if (connected) {
+      console.log(`${connected} connected successfully`);
+      router.replace("/dashboard/sources");
+    }
+    if (error) {
+      console.error(`Connection error: ${error}`);
+      router.replace("/dashboard/sources");
+    }
+  }, [searchParams, router]);
+
+  const fetchSources = useCallback(async () => {
+    try {
+      const response = await fetch("/api/sources");
+      if (response.ok) {
+        const data = await response.json();
+        setSources(data.sources || []);
+      }
+    } catch (error) {
+      console.error("Failed to fetch sources:", error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchSources();
+  }, [fetchSources]);
+
+  const handleConnect = async (sourceId: string) => {
+    if (sourceId === "google" || sourceId === "slack" || sourceId === "notion") {
+      setConnectingSource(sourceId);
+      try {
+        const response = await fetch(`/api/sources/${sourceId}/auth`);
+        if (response.ok) {
+          const { url } = await response.json();
+          window.location.href = url;
+        } else {
+          console.error("Failed to get auth URL");
+        }
+      } catch (error) {
+        console.error("Auth error:", error);
+      } finally {
+        setConnectingSource(null);
+      }
+    }
+  };
 
   const handleSync = async (sourceId: string) => {
     setSyncingSource(sourceId);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    setSyncingSource(null);
+    try {
+      const response = await fetch(`/api/sources/${sourceId}/sync`, {
+        method: "POST",
+      });
+      if (response.ok) {
+        await fetchSources();
+      }
+    } catch (error) {
+      console.error("Sync error:", error);
+    } finally {
+      setSyncingSource(null);
+    }
   };
+
+  const handleDisconnect = async (sourceId: string) => {
+    try {
+      const response = await fetch(`/api/sources?type=${sourceId}`, {
+        method: "DELETE",
+      });
+      if (response.ok) {
+        await fetchSources();
+      }
+    } catch (error) {
+      console.error("Disconnect error:", error);
+    }
+  };
+
+  const formatLastSync = (dateString: string | null) => {
+    if (!dateString) return "Never";
+    const date = new Date(dateString);
+    const now = new Date();
+    const diffMs = now.getTime() - date.getTime();
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMins / 60);
+    const diffDays = Math.floor(diffHours / 24);
+
+    if (diffMins < 1) return "Just now";
+    if (diffMins < 60) return `${diffMins} min ago`;
+    if (diffHours < 24) return `${diffHours} hours ago`;
+    return `${diffDays} days ago`;
+  };
+
+  const getIcon = (type: string) => {
+    const config = sourceConfig[type];
+    return config?.icon || Database;
+  };
+
+  const getColor = (type: string) => {
+    const config = sourceConfig[type];
+    return config?.color || "bg-gray-500";
+  };
+
+  const getName = (type: string) => {
+    const config = sourceConfig[type];
+    return config?.name || type;
+  };
+
+  const connectedSourceTypes = sources.map((s) => s.type);
+  const availableConnectors = ["google", "slack", "notion"];
+  const comingSoonConnectors = ["hubspot", "salesforce", "linear"];
+
+  if (loading) {
+    return (
+      <div className="p-6 flex items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6">
@@ -162,54 +265,79 @@ export default function SourcesPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="grid sm:grid-cols-2 gap-4 mt-4">
-              {[...connectedSources, ...availableSources].map((source) => {
-                const isConnected = connectedSources.some(
-                  (s) => s.id === source.id
-                );
-                const isAvailable = !isConnected && source.status === "available";
+              {availableConnectors.map((sourceId) => {
+                const config = sourceConfig[sourceId];
+                const isConnected = connectedSourceTypes.includes(sourceId);
+                const isConnecting = connectingSource === sourceId;
 
                 return (
                   <button
-                    key={source.id}
-                    disabled={!isAvailable && isConnected}
+                    key={sourceId}
+                    onClick={() => !isConnected && handleConnect(sourceId)}
+                    disabled={isConnected || isConnecting}
                     className={`flex items-center gap-4 p-4 rounded-xl border text-left transition-all ${
                       isConnected
                         ? "border-primary/50 bg-primary/5 cursor-default"
-                        : isAvailable
-                        ? "border-border hover:border-primary hover:bg-muted/50"
-                        : "border-border opacity-60 cursor-not-allowed"
+                        : "border-border hover:border-primary hover:bg-muted/50"
                     }`}
                   >
                     <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl ${source.color} text-white`}
+                      className={`flex h-12 w-12 items-center justify-center rounded-xl ${config.color} text-white`}
                     >
-                      <source.icon className="h-6 w-6" />
+                      {isConnecting ? (
+                        <Loader2 className="h-6 w-6 animate-spin" />
+                      ) : (
+                        <config.icon className="h-6 w-6" />
+                      )}
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center gap-2">
                         <p className="font-medium text-foreground">
-                          {source.name}
+                          {config.name}
                         </p>
                         {isConnected && (
                           <Badge variant="secondary" className="text-xs">
                             Connected
                           </Badge>
                         )}
-                        {source.status === "coming" && (
-                          <Badge variant="outline" className="text-xs">
-                            Coming soon
-                          </Badge>
-                        )}
                       </div>
-                      {"description" in source && (
-                        <p className="text-sm text-muted-foreground">
-                          {source.description}
-                        </p>
-                      )}
+                      <p className="text-sm text-muted-foreground">
+                        {config.description}
+                      </p>
                     </div>
-                    {isAvailable && (
+                    {!isConnected && !isConnecting && (
                       <ExternalLink className="h-4 w-4 text-muted-foreground" />
                     )}
+                  </button>
+                );
+              })}
+
+              {comingSoonConnectors.map((sourceId) => {
+                const config = sourceConfig[sourceId];
+                return (
+                  <button
+                    key={sourceId}
+                    disabled
+                    className="flex items-center gap-4 p-4 rounded-xl border text-left transition-all border-border opacity-60 cursor-not-allowed"
+                  >
+                    <div
+                      className={`flex h-12 w-12 items-center justify-center rounded-xl ${config.color} text-white`}
+                    >
+                      <config.icon className="h-6 w-6" />
+                    </div>
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2">
+                        <p className="font-medium text-foreground">
+                          {config.name}
+                        </p>
+                        <Badge variant="outline" className="text-xs">
+                          Coming soon
+                        </Badge>
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {config.description}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
@@ -223,144 +351,200 @@ export default function SourcesPage() {
         <h2 className="text-lg font-semibold text-foreground mb-4">
           Connected Sources
         </h2>
-        <div className="grid md:grid-cols-2 gap-4">
-          {connectedSources.map((source) => (
-            <Card key={source.id}>
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-4">
-                    <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl ${source.color} text-white`}
-                    >
-                      <source.icon className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-foreground">
-                        {source.name}
-                      </h3>
-                      <div className="flex items-center gap-2 mt-1">
-                        {source.errors > 0 ? (
-                          <Badge
-                            variant="outline"
-                            className="text-destructive border-destructive/50"
+        {sources.length === 0 ? (
+          <Card>
+            <CardContent className="p-6 text-center">
+              <Database className="h-12 w-12 mx-auto mb-4 text-muted-foreground" />
+              <p className="text-muted-foreground mb-4">
+                No sources connected yet. Connect your first source to get started.
+              </p>
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button>Connect a source</Button>
+                </DialogTrigger>
+                <DialogContent className="max-w-2xl">
+                  <DialogHeader>
+                    <DialogTitle>Connect a new source</DialogTitle>
+                    <DialogDescription>
+                      Choose a data source to connect to your workspace
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid sm:grid-cols-2 gap-4 mt-4">
+                    {availableConnectors.map((sourceId) => {
+                      const config = sourceConfig[sourceId];
+                      return (
+                        <button
+                          key={sourceId}
+                          onClick={() => handleConnect(sourceId)}
+                          className="flex items-center gap-4 p-4 rounded-xl border text-left transition-all border-border hover:border-primary hover:bg-muted/50"
+                        >
+                          <div
+                            className={`flex h-12 w-12 items-center justify-center rounded-xl ${config.color} text-white`}
                           >
-                            <AlertCircle className="h-3 w-3 mr-1" />
-                            {source.errors} errors
-                          </Badge>
-                        ) : (
-                          <Badge
-                            variant="outline"
-                            className="text-success border-success/50"
-                          >
-                            <Check className="h-3 w-3 mr-1" />
-                            Healthy
-                          </Badge>
-                        )}
+                            <config.icon className="h-6 w-6" />
+                          </div>
+                          <div className="flex-1">
+                            <p className="font-medium text-foreground">
+                              {config.name}
+                            </p>
+                            <p className="text-sm text-muted-foreground">
+                              {config.description}
+                            </p>
+                          </div>
+                          <ExternalLink className="h-4 w-4 text-muted-foreground" />
+                        </button>
+                      );
+                    })}
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid md:grid-cols-2 gap-4">
+            {sources.map((source) => {
+              const IconComponent = getIcon(source.type);
+              const color = getColor(source.type);
+              const name = getName(source.type);
+
+              return (
+                <Card key={source.id}>
+                  <CardContent className="p-6">
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex items-center gap-4">
+                        <div
+                          className={`flex h-12 w-12 items-center justify-center rounded-xl ${color} text-white`}
+                        >
+                          <IconComponent className="h-6 w-6" />
+                        </div>
+                        <div>
+                          <h3 className="font-semibold text-foreground">
+                            {name}
+                          </h3>
+                          <div className="flex items-center gap-2 mt-1">
+                            {source.status === "error" ? (
+                              <Badge
+                                variant="outline"
+                                className="text-destructive border-destructive/50"
+                              >
+                                <AlertCircle className="h-3 w-3 mr-1" />
+                                {source.sync_errors} errors
+                              </Badge>
+                            ) : source.status === "active" ? (
+                              <Badge
+                                variant="outline"
+                                className="text-success border-success/50"
+                              >
+                                <Check className="h-3 w-3 mr-1" />
+                                Healthy
+                              </Badge>
+                            ) : (
+                              <Badge variant="outline">
+                                {source.status}
+                              </Badge>
+                            )}
+                          </div>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </div>
 
-                {/* Stats */}
-                <div className="grid grid-cols-2 gap-4 mb-4">
-                  <div className="p-3 rounded-lg bg-muted">
-                    <p className="text-2xl font-bold text-foreground">
-                      {source.indexed.toLocaleString()}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      Items indexed
-                    </p>
-                  </div>
-                  <div className="p-3 rounded-lg bg-muted">
-                    <div className="flex items-center gap-1 text-sm text-muted-foreground mb-1">
-                      <Clock className="h-3 w-3" />
-                      Last sync
+                    {/* Stats */}
+                    <div className="grid grid-cols-2 gap-4 mb-4">
+                      <div className="p-3 rounded-lg bg-muted">
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground mb-1">
+                          <Clock className="h-3 w-3" />
+                          Last sync
+                        </div>
+                        <p className="text-sm font-medium text-foreground">
+                          {formatLastSync(source.last_sync_at)}
+                        </p>
+                      </div>
+                      <div className="p-3 rounded-lg bg-muted">
+                        <div className="flex items-center gap-1 text-sm text-muted-foreground mb-1">
+                          <Check className="h-3 w-3" />
+                          Status
+                        </div>
+                        <p className="text-sm font-medium text-foreground capitalize">
+                          {source.status}
+                        </p>
+                      </div>
                     </div>
-                    <p className="text-sm font-medium text-foreground">
-                      {source.lastSync}
-                    </p>
-                  </div>
-                </div>
 
-                {/* Actions */}
-                <div className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="flex-1"
-                    onClick={() => handleSync(source.id)}
-                    disabled={syncingSource === source.id}
-                  >
-                    <RefreshCw
-                      className={`h-3 w-3 mr-1 ${
-                        syncingSource === source.id ? "animate-spin" : ""
-                      }`}
-                    />
-                    {syncingSource === source.id ? "Syncing..." : "Re-sync"}
-                  </Button>
-                  <Button variant="outline" size="sm">
-                    <Settings className="h-3 w-3 mr-1" />
-                    Settings
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-destructive hover:text-destructive"
-                  >
-                    <Unlink className="h-3 w-3" />
-                  </Button>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
-        </div>
+                    {/* Actions */}
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => handleSync(source.type)}
+                        disabled={syncingSource === source.type}
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 mr-1 ${
+                            syncingSource === source.type ? "animate-spin" : ""
+                          }`}
+                        />
+                        {syncingSource === source.type ? "Syncing..." : "Re-sync"}
+                      </Button>
+                      <Button variant="outline" size="sm">
+                        <Settings className="h-3 w-3 mr-1" />
+                        Settings
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-destructive hover:text-destructive"
+                        onClick={() => handleDisconnect(source.type)}
+                      >
+                        <Unlink className="h-3 w-3" />
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      {/* Available Sources */}
+      {/* Available Integrations */}
       <div>
         <h2 className="text-lg font-semibold text-foreground mb-4">
           Available Integrations
         </h2>
         <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {availableSources.map((source) => (
-            <Card
-              key={source.id}
-              className={source.status === "coming" ? "opacity-60" : ""}
-            >
-              <CardContent className="p-6">
-                <div className="flex items-center gap-4 mb-3">
-                  <div
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${source.color} text-white`}
-                  >
-                    <source.icon className="h-5 w-5" />
-                  </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-semibold text-foreground">
-                        {source.name}
-                      </h3>
-                      {source.status === "coming" && (
+          {["hubspot", "salesforce", "linear"].map((sourceId) => {
+            const config = sourceConfig[sourceId];
+            return (
+              <Card key={sourceId} className="opacity-60">
+                <CardContent className="p-6">
+                  <div className="flex items-center gap-4 mb-3">
+                    <div
+                      className={`flex h-10 w-10 items-center justify-center rounded-xl ${config.color} text-white`}
+                    >
+                      <config.icon className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h3 className="font-semibold text-foreground">
+                          {config.name}
+                        </h3>
                         <Badge variant="outline" className="text-xs">
                           Soon
                         </Badge>
-                      )}
+                      </div>
+                      <p className="text-sm text-muted-foreground">
+                        {config.description}
+                      </p>
                     </div>
-                    <p className="text-sm text-muted-foreground">
-                      {source.description}
-                    </p>
                   </div>
-                </div>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="w-full"
-                  disabled={source.status === "coming"}
-                >
-                  {source.status === "coming" ? "Coming soon" : "Connect"}
-                </Button>
-              </CardContent>
-            </Card>
-          ))}
+                  <Button variant="outline" size="sm" className="w-full" disabled>
+                    Coming soon
+                  </Button>
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       </div>
     </div>
