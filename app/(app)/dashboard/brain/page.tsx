@@ -3,45 +3,43 @@
 import { useState, useRef, useEffect } from "react";
 import {
   Brain,
-  Send,
+  Search,
   Paperclip,
-  Sparkles,
-  CheckCircle2,
+  Send,
+  ChevronDown,
   FileText,
-  Mail,
-  MessageSquare,
-  ExternalLink,
-  Bot,
-  Copy,
-  Share2,
-  Bookmark,
+  File,
+  Settings,
+  Users,
+  Zap,
+  Activity,
+  Hexagon,
   MoreHorizontal,
+  Copy,
+  Bookmark,
+  Share2,
   Clock,
+  TrendingUp,
+  Mail,
   ChevronRight,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
-  sources?: { type: string; title: string; link: string }[];
-  breakdown?: { issue: string; count: number; description: string }[];
+  sources?: { source: string; type: string; title: string }[];
   suggestions?: string[];
 }
 
@@ -49,62 +47,39 @@ const initialMessages: Message[] = [
   {
     id: "1",
     role: "user",
-    content: "What are customers complaining about this week?",
+    content: "What was our response time to customers last week?",
   },
   {
     id: "2",
     role: "assistant",
     content:
-      "Based on your support inbox and Slack channels, customers are mostly complaining about:",
-    breakdown: [
-      {
-        issue: "Onboarding delays",
-        count: 6,
-        description: "Mostly from new customers waiting on setup instructions",
-      },
-      {
-        issue: "Billing confusion",
-        count: 4,
-        description: "Annual pricing and migration fees are unclear",
-      },
-      {
-        issue: "Missing admin permissions",
-        count: 3,
-        description: "Enterprise users want stronger role controls",
-      },
-    ],
+      "Based on your Gmail data, the average response time last week was 4.2 hours, which is a 15% improvement from the previous week (4.9 hours). The fastest response was 12 minutes, while the slowest was 18 hours for a complex billing inquiry.",
     sources: [
-      { type: "Gmail", title: "Acme onboarding issue", link: "#" },
-      { type: "Slack", title: "#support Apr 28 thread", link: "#" },
-      { type: "Notion", title: "Onboarding FAQ", link: "#" },
+      { source: "Gmail", type: "Inbox", title: "Inbox messages" },
+      { source: "Gmail", type: "Sent", title: "Sent messages" },
     ],
-    suggestions: [
-      "Which customers are affected?",
-      "Draft replies to these customers",
-      "Create an agent to monitor this",
-      "Generate product feedback report",
-    ],
+    suggestions: ["Show me trend by agent", "Compare to previous week"],
   },
 ];
 
-const recentQuestions = [
-  "What are customers complaining about this week?",
-  "Which deals closed last month?",
-  "What does our refund policy say?",
-  "Who owns the Acme account?",
+const navItems = [
+  { icon: Brain, label: "Brain", href: "/dashboard/brain", active: true },
+  { icon: FileText, label: "Docs", href: "/dashboard/docs" },
+  { icon: Zap, label: "Agents", href: "/dashboard/agents" },
+  { icon: Activity, label: "Activity", href: "/dashboard/activity" },
+  { icon: Settings, label: "Settings", href: "/dashboard/settings" },
 ];
 
-const savedAnswers = [
-  "Customer complaint summary - April",
-  "Pricing FAQ for sales team",
-  "Competitor analysis Q1",
+const scopeOptions = [
+  { id: "workspace", label: "Whole Workspace" },
+  { id: "support", label: "Support" },
+  { id: "sales", label: "Sales team" },
 ];
 
 export default function BrainChatPage() {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [input, setInput] = useState("");
   const [scope, setScope] = useState("workspace");
-  const [timeRange, setTimeRange] = useState("week");
   const [isLoading, setIsLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
@@ -135,14 +110,16 @@ export default function BrainChatPage() {
     const assistantMessage: Message = {
       id: (Date.now() + 1).toString(),
       role: "assistant",
-      content: `I found relevant information about "${input}" across your connected sources. Here's what I discovered:`,
+      content:
+        "I found relevant information about your question across your connected data sources. Based on the Gmail and Slack data, here is what I found:",
       sources: [
-        { type: "Gmail", title: "Related email thread", link: "#" },
-        { type: "Docs", title: "Documentation reference", link: "#" },
+        { source: "Gmail", type: "Thread", title: "Customer thread" },
+        { source: "Notion", type: "FAQ", title: "FAQ document" },
+        { source: "Drive", type: "Doc", title: "Response guidelines" },
       ],
       suggestions: [
-        "Tell me more about this",
-        "Create an agent for this",
+        "Get more details",
+        "Create a report",
         "Share with team",
       ],
     };
@@ -151,39 +128,82 @@ export default function BrainChatPage() {
     setIsLoading(false);
   };
 
+  const handleSuggestionClick = (suggestion: string) => {
+    setInput(suggestion);
+  };
+
   return (
-    <div className="flex h-[calc(100vh-3.5rem)]">
-      {/* Left Sidebar - Chat History */}
-      <div className="w-64 border-r border-border p-4 hidden lg:block overflow-y-auto">
-        <div className="mb-6">
-          <h3 className="text-sm font-semibold text-foreground mb-3">
-            Recent Questions
-          </h3>
-          <div className="space-y-2">
-            {recentQuestions.map((q, i) => (
-              <button
-                key={i}
-                onClick={() => setInput(q)}
-                className="w-full text-left text-sm text-muted-foreground hover:text-foreground p-2 rounded-lg hover:bg-muted transition-colors line-clamp-2"
-              >
-                {q}
-              </button>
-            ))}
+    <div className="flex h-[calc(100vh-3.5rem)] bg-[#0a0a0a]">
+      {/* Left Sidebar */}
+      <div className="w-60 border-r border-[#262626] flex flex-col bg-[#141414]">
+        {/* Logo & Workspace */}
+        <div className="p-4 border-b border-[#262626]">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="w-8 h-8 bg-[#f59e0b] rounded-lg flex items-center justify-center">
+              <Hexagon className="w-5 h-5 text-[#0a0a0a]" />
+            </div>
+            <span className="font-semibold text-white">Beevr</span>
           </div>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                className="w-full justify-between bg-[#1a1a1a] border-[#262626] text-white hover:bg-[#262626]"
+              >
+                <span className="truncate">Bookshop Santa Cruz</span>
+                <ChevronDown className="h-4 w-4 text-zinc-400" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent className="bg-[#1a1a1a] border-[#262626]">
+              <DropdownMenuItem className="text-zinc-400 hover:text-white focus:text-white">
+                Bookshop Santa Cruz
+              </DropdownMenuItem>
+              <DropdownMenuItem className="text-zinc-400 hover:text-white focus:text-white">
+                Personal Workspace
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
 
-        <div>
-          <h3 className="text-sm font-semibold text-foreground mb-3">
-            Saved Answers
-          </h3>
-          <div className="space-y-2">
-            {savedAnswers.map((a, i) => (
+        {/* Navigation */}
+        <nav className="flex-1 p-3">
+          <ul className="space-y-1">
+            {navItems.map((item) => (
+              <li key={item.label}>
+                <a
+                  href={item.href}
+                  className={`flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+                    item.active
+                      ? "bg-[#f59e0b]/10 text-[#f59e0b]"
+                      : "text-zinc-400 hover:text-white hover:bg-[#1a1a1a]"
+                  }`}
+                >
+                  <item.icon className="w-4 h-4" />
+                  <span className="text-sm font-medium">{item.label}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        {/* Scope Selector */}
+        <div className="p-4 border-t border-[#262626]">
+          <p className="text-xs text-zinc-500 uppercase tracking-wider mb-3">
+            Scope
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {scopeOptions.map((option) => (
               <button
-                key={i}
-                className="w-full text-left text-sm text-muted-foreground hover:text-foreground p-2 rounded-lg hover:bg-muted transition-colors flex items-center gap-2"
+                key={option.id}
+                onClick={() => setScope(option.id)}
+                className={`px-3 py-1.5 text-xs rounded-full transition-colors ${
+                  scope === option.id
+                    ? "bg-[#f59e0b] text-[#0a0a0a] font-medium"
+                    : "bg-[#1a1a1a] text-zinc-400 hover:text-white border border-[#262626]"
+                }`}
               >
-                <Bookmark className="h-3 w-3 shrink-0" />
-                <span className="line-clamp-1">{a}</span>
+                {option.label}
               </button>
             ))}
           </div>
@@ -192,80 +212,73 @@ export default function BrainChatPage() {
 
       {/* Main Chat Area */}
       <div className="flex-1 flex flex-col">
+        {/* Top Bar */}
+        <div className="h-14 border-b border-[#262626] flex items-center justify-between px-6 bg-[#141414]">
+          <h1 className="text-lg font-semibold text-white flex items-center gap-2">
+            <Brain className="w-5 h-5 text-[#f59e0b]" />
+            Company Brain
+          </h1>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-zinc-400 hover:text-white"
+            >
+              <Search className="w-4 h-4" />
+            </Button>
+            <Avatar className="h-8 w-8">
+              <AvatarImage src="" />
+              <AvatarFallback className="bg-[#f59e0b] text-[#0a0a0a] text-xs">
+                U
+              </AvatarFallback>
+            </Avatar>
+          </div>
+        </div>
+
         {/* Messages */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <ScrollArea className="flex-1 p-6">
           <div className="max-w-3xl mx-auto space-y-6">
             {messages.map((message) => (
               <div key={message.id}>
                 {message.role === "user" ? (
                   <div className="flex justify-end">
-                    <div className="bg-primary text-primary-foreground rounded-2xl rounded-br-md px-4 py-3 max-w-lg">
-                      {message.content}
+                    <div className="bg-[#f59e0b] text-[#0a0a0a] rounded-2xl rounded-br-md px-4 py-3 max-w-lg">
+                      <p className="text-sm font-medium">{message.content}</p>
                     </div>
                   </div>
                 ) : (
                   <div className="flex gap-3">
-                    <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                      <Brain className="h-4 w-4 text-primary" />
+                    <div className="h-8 w-8 rounded-full bg-[#f59e0b]/10 flex items-center justify-center shrink-0">
+                      <Brain className="h-4 w-4 text-[#f59e0b]" />
                     </div>
                     <div className="flex-1 space-y-4">
-                      <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
-                        <p className="text-foreground">{message.content}</p>
-
-                        {/* Breakdown */}
-                        {message.breakdown && (
-                          <div className="mt-4 space-y-3">
-                            {message.breakdown.map((item, i) => (
-                              <div
-                                key={i}
-                                className="flex items-start gap-2 text-sm"
-                              >
-                                <CheckCircle2 className="h-4 w-4 text-success shrink-0 mt-0.5" />
-                                <div>
-                                  <span className="font-medium text-foreground">
-                                    {item.issue}
-                                  </span>
-                                  <span className="text-muted-foreground">
-                                    {" "}
-                                    ({item.count} mentions)
-                                  </span>
-                                  <p className="text-muted-foreground text-xs mt-0.5">
-                                    {item.description}
-                                  </p>
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        )}
+                      <div className="bg-[#1a1a1a] rounded-2xl rounded-bl-md px-4 py-3">
+                        <p className="text-zinc-300 text-sm leading-relaxed">
+                          {message.content}
+                        </p>
 
                         {/* Sources */}
-                        {message.sources && (
-                          <div className="mt-4 pt-4 border-t border-border">
-                            <p className="text-xs text-muted-foreground mb-2">
-                              Sources
-                            </p>
+                        {message.sources && message.sources.length > 0 && (
+                          <div className="mt-4 pt-4 border-t border-[#262626]">
                             <div className="flex flex-wrap gap-2">
                               {message.sources.map((source, i) => (
-                                <a
+                                <div
                                   key={i}
-                                  href={source.link}
-                                  className="flex items-center gap-1.5 px-2 py-1 text-xs rounded-md bg-background border border-border hover:border-primary/50 transition-colors"
+                                  className="flex items-center gap-1.5 px-2.5 py-1 text-xs rounded-md bg-[#141414] border border-[#262626] text-zinc-400"
                                 >
-                                  {source.type === "Gmail" && (
-                                    <Mail className="h-3 w-3" />
+                                  {source.source === "Gmail" && (
+                                    <Mail className="h-3 w-3 text-[#f59e0b]" />
                                   )}
-                                  {source.type === "Slack" && (
-                                    <MessageSquare className="h-3 w-3" />
+                                  {source.source === "Notion" && (
+                                    <FileText className="h-3 w-3 text-[#f59e0b]" />
                                   )}
-                                  {source.type === "Notion" && (
-                                    <FileText className="h-3 w-3" />
+                                  {source.source === "Drive" && (
+                                    <File className="h-3 w-3 text-[#f59e0b]" />
                                   )}
-                                  {source.type === "Docs" && (
-                                    <FileText className="h-3 w-3" />
-                                  )}
-                                  <span>{source.title}</span>
-                                  <ExternalLink className="h-2.5 w-2.5" />
-                                </a>
+                                  <span>
+                                    {source.source} · {source.type}
+                                  </span>
+                                </div>
                               ))}
                             </div>
                           </div>
@@ -274,46 +287,61 @@ export default function BrainChatPage() {
 
                       {/* Actions */}
                       <div className="flex items-center gap-2">
-                        <Button size="sm" variant="secondary">
-                          <Bot className="h-3 w-3 mr-1" />
-                          Create Agent
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-zinc-400 hover:text-white text-xs h-8"
+                        >
+                          <Copy className="h-3 w-3 mr-1" />
+                          Copy
                         </Button>
-                        <Button size="sm" variant="outline">
-                          <FileText className="h-3 w-3 mr-1" />
-                          Generate Report
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-zinc-400 hover:text-white text-xs h-8"
+                        >
+                          <Share2 className="h-3 w-3 mr-1" />
+                          Share
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="text-zinc-400 hover:text-white text-xs h-8"
+                        >
+                          <Bookmark className="h-3 w-3 mr-1" />
+                          Save
                         </Button>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
-                            <Button size="sm" variant="ghost">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="text-zinc-400 hover:text-white h-8 w-8 p-0"
+                            >
                               <MoreHorizontal className="h-4 w-4" />
                             </Button>
                           </DropdownMenuTrigger>
-                          <DropdownMenuContent>
-                            <DropdownMenuItem>
-                              <Copy className="h-4 w-4 mr-2" />
-                              Copy
+                          <DropdownMenuContent className="bg-[#1a1a1a] border-[#262626]">
+                            <DropdownMenuItem className="text-zinc-400 hover:text-white focus:text-white text-sm">
+                              Create Agent
                             </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <Share2 className="h-4 w-4 mr-2" />
-                              Share
-                            </DropdownMenuItem>
-                            <DropdownMenuItem>
-                              <Bookmark className="h-4 w-4 mr-2" />
-                              Save to Collection
+                            <DropdownMenuItem className="text-zinc-400 hover:text-white focus:text-white text-sm">
+                              Generate Report
                             </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </div>
 
                       {/* Suggestions */}
-                      {message.suggestions && (
+                      {message.suggestions && message.suggestions.length > 0 && (
                         <div className="flex flex-wrap gap-2">
                           {message.suggestions.map((s, i) => (
                             <button
                               key={i}
-                              onClick={() => setInput(s)}
-                              className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-full border border-border hover:border-primary/50 hover:bg-muted/50 transition-colors"
+                              onClick={() => handleSuggestionClick(s)}
+                              className="flex items-center gap-1 px-3 py-1.5 text-xs rounded-full border border-[#262626] text-zinc-400 hover:text-white hover:border-[#f59e0b]/50 bg-[#1a1a1a] transition-colors"
                             >
+                              <TrendingUp className="h-3 w-3" />
                               {s}
                               <ChevronRight className="h-3 w-3" />
                             </button>
@@ -328,13 +356,13 @@ export default function BrainChatPage() {
 
             {isLoading && (
               <div className="flex gap-3">
-                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                  <Brain className="h-4 w-4 text-primary" />
+                <div className="h-8 w-8 rounded-full bg-[#f59e0b]/10 flex items-center justify-center shrink-0">
+                  <Brain className="h-4 w-4 text-[#f59e0b]" />
                 </div>
-                <div className="bg-muted rounded-2xl rounded-bl-md px-4 py-3">
-                  <div className="flex items-center gap-2 text-muted-foreground">
+                <div className="bg-[#1a1a1a] rounded-2xl rounded-bl-md px-4 py-3">
+                  <div className="flex items-center gap-2 text-zinc-400">
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    <span className="text-sm">Searching your company data...</span>
+                    <span className="text-sm">Searching your data...</span>
                   </div>
                 </div>
               </div>
@@ -342,37 +370,17 @@ export default function BrainChatPage() {
 
             <div ref={messagesEndRef} />
           </div>
-        </div>
+        </ScrollArea>
 
         {/* Input Area */}
-        <div className="border-t border-border p-4 bg-background">
+        <div className="border-t border-[#262626] p-4 bg-[#141414]">
           <div className="max-w-3xl mx-auto">
-            <div className="flex gap-3 mb-3">
-              <Select value={scope} onValueChange={setScope}>
-                <SelectTrigger className="w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="workspace">Whole workspace</SelectItem>
-                  <SelectItem value="sales">Sales</SelectItem>
-                  <SelectItem value="support">Support</SelectItem>
-                  <SelectItem value="product">Product</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={timeRange} onValueChange={setTimeRange}>
-                <SelectTrigger className="w-32">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="day">Today</SelectItem>
-                  <SelectItem value="week">This week</SelectItem>
-                  <SelectItem value="month">This month</SelectItem>
-                  <SelectItem value="all">All time</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
             <div className="flex gap-3">
-              <Button variant="outline" size="icon">
+              <Button
+                variant="outline"
+                size="icon"
+                className="border-[#262626] text-zinc-400 hover:text-white hover:bg-[#1a1a1a]"
+              >
                 <Paperclip className="h-4 w-4" />
               </Button>
               <div className="flex-1 relative">
@@ -381,68 +389,21 @@ export default function BrainChatPage() {
                   onChange={(e) => setInput(e.target.value)}
                   onKeyDown={(e) => e.key === "Enter" && handleSend()}
                   placeholder="Ask Beevr anything about your company..."
-                  className="pr-12 h-11"
+                  className="h-11 bg-[#1a1a1a] border-[#262626] text-white placeholder:text-zinc-500 focus-visible:ring-[#f59e0b] focus-visible:border-[#f59e0b] pr-12"
                 />
                 <button
                   onClick={handleSend}
                   disabled={!input.trim() || isLoading}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-2 rounded-lg bg-[#f59e0b] text-[#0a0a0a] hover:bg-[#f59e0b]/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Send className="h-4 w-4" />
                 </button>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Right Panel - Context */}
-      <div className="w-72 border-l border-border p-4 hidden xl:block overflow-y-auto">
-        <div className="mb-6">
-          <h3 className="text-sm font-semibold text-foreground mb-3">
-            Query Scope
-          </h3>
-          <div className="p-3 rounded-lg bg-muted text-sm">
-            <p className="text-muted-foreground">Searching across:</p>
-            <ul className="mt-2 space-y-1">
-              <li className="flex items-center gap-2">
-                <Mail className="h-3 w-3" />
-                <span>Gmail support label</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <MessageSquare className="h-3 w-3" />
-                <span>Slack #support</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <FileText className="h-3 w-3" />
-                <span>Support Knowledge Base</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div>
-          <h3 className="text-sm font-semibold text-foreground mb-3">
-            Related Docs
-          </h3>
-          <div className="space-y-2">
-            {["Support FAQ", "Onboarding Guide", "Refund Policy"].map(
-              (doc, i) => (
-                <a
-                  key={i}
-                  href="#"
-                  className="block p-3 rounded-lg border border-border hover:border-primary/50 transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <FileText className="h-4 w-4 text-muted-foreground" />
-                    <span className="text-sm font-medium">{doc}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    Last updated 2 days ago
-                  </p>
-                </a>
-              )
-            )}
+            <div className="flex items-center gap-2 mt-3 text-xs text-zinc-500">
+              <Clock className="h-3 w-3" />
+              <span>Answering questions about your connected data sources</span>
+            </div>
           </div>
         </div>
       </div>
