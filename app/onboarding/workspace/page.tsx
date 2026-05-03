@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Brain,
@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { createClient } from "@/lib/supabase/client";
 
 const goals = [
   {
@@ -65,17 +66,107 @@ const goals = [
 
 export default function WorkspaceSetupPage() {
   const router = useRouter();
+  const supabase = createClient();
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [workspaceName, setWorkspaceName] = useState("");
   const [companySize, setCompanySize] = useState("");
   const [role, setRole] = useState("");
   const [selectedGoal, setSelectedGoal] = useState<string | null>(null);
 
-  const handleContinue = async () => {
-    setIsLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    router.push("/onboarding/data-source");
+  // Check if user is authenticated
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        router.push("/login");
+      }
+    };
+    checkAuth();
+  }, [supabase, router]);
+
+  const generateSlug = (name: string) => {
+    return name
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "");
   };
+
+  const handleContinue = async () => {
+    if (!workspaceName.trim()) {
+      setError("Workspace name is required");
+      return;
+    }
+
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        router.push("/login");
+        return;
+      }
+
+      const slug = generateSlug(workspaceName);
+
+      // Create workspace
+      const { data: workspace, error: workspaceError } = await supabase
+        .from("workspaces")
+        .insert({
+          name: workspaceName.trim(),
+          slug,
+          owner_id: user.id,
+        })
+        .select()
+        .single();
+
+      if (workspaceError) {
+        if (workspaceError.code === "23505") {
+          setError("A workspace with this name already exists. Please choose a different name.");
+        } else {
+          setError(workspaceError.message);
+        }
+        setIsLoading(false);
+        return;
+      }
+
+      // Add owner as workspace member
+      const { error: memberError } = await supabase
+        .from("workspace_members")
+        .insert({
+          workspace_id: workspace.id,
+          user_id: user.id,
+          role: "owner",
+        });
+
+      if (memberError) {
+        setError(memberError.message);
+        setIsLoading(false);
+        return;
+      }
+
+      // Update user profile with metadata
+      await supabase.auth.updateUser({
+        data: {
+          company_size: companySize,
+          role: role,
+          primary_goal: selectedGoal,
+          current_workspace_id: workspace.id,
+        },
+      });
+
+      // Store workspace ID in localStorage for easy access
+      localStorage.setItem("beevr_workspace_id", workspace.id);
+
+      router.push("/onboarding/data-source");
+    } catch (err) {
+      setError("An unexpected error occurred. Please try again.");
+      setIsLoading(false);
+    }
+  };
+
+  const slug = generateSlug(workspaceName);
 
   return (
     <div className="min-h-screen bg-background py-12 px-4">
@@ -105,18 +196,23 @@ export default function WorkspaceSetupPage() {
 
         {/* Form */}
         <div className="bg-card rounded-2xl border border-border p-8 shadow-lg space-y-6">
+          {error && (
+            <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
+              {error}
+            </div>
+          )}
+
           <div className="space-y-2">
             <Label htmlFor="workspace">Workspace name</Label>
             <Input
               id="workspace"
-              placeholder="acme"
+              placeholder="Acme Inc"
               value={workspaceName}
               onChange={(e) => setWorkspaceName(e.target.value)}
               className="h-11"
             />
             <p className="text-xs text-muted-foreground">
-              This will be your team&apos;s workspace URL: {workspaceName || "acme"}
-              .beevr.io
+              This will be your team&apos;s workspace URL: {slug || "acme"}.beevr.io
             </p>
           </div>
 
@@ -195,7 +291,7 @@ export default function WorkspaceSetupPage() {
           <Button
             onClick={handleContinue}
             className="w-full h-11"
-            disabled={isLoading || !workspaceName}
+            disabled={isLoading || !workspaceName.trim()}
           >
             {isLoading ? (
               <Loader2 className="h-4 w-4 animate-spin" />

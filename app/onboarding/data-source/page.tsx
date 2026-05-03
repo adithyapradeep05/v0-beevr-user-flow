@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Brain,
@@ -11,19 +11,15 @@ import {
   MessageSquare,
   Sparkles,
   Check,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { createClient } from "@/lib/supabase/client";
 
 const sources = [
   {
-    id: "upload",
-    icon: Upload,
-    title: "Upload files",
-    description: "PDFs, docs, CSVs, spreadsheets",
-    action: "Upload files",
-  },
-  {
     id: "drive",
+    type: "drive" as const,
     icon: FileText,
     title: "Connect Google Drive",
     description: "Import folders and docs",
@@ -31,6 +27,7 @@ const sources = [
   },
   {
     id: "slack",
+    type: "slack" as const,
     icon: MessageSquare,
     title: "Connect Slack",
     description: "Search channels and threads",
@@ -38,35 +35,93 @@ const sources = [
   },
   {
     id: "gmail",
+    type: "gmail" as const,
     icon: Mail,
     title: "Connect Gmail",
     description: "Index selected labels or inboxes",
     action: "Connect Gmail",
   },
   {
+    id: "notion",
+    type: "notion" as const,
+    icon: FileText,
+    title: "Connect Notion",
+    description: "Import pages and databases",
+    action: "Connect Notion",
+  },
+  {
     id: "demo",
+    type: "demo" as const,
     icon: Sparkles,
     title: "Use demo data",
-    description: "Try Beevr immediately",
+    description: "Try Beevr immediately with sample data",
     action: "Use demo workspace",
   },
 ];
 
 export default function DataSourcePage() {
   const router = useRouter();
+  const supabase = createClient();
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [connecting, setConnecting] = useState<string | null>(null);
+  const [workspaceId, setWorkspaceId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleSourceClick = async (sourceId: string) => {
+  useEffect(() => {
+    // Get workspace ID from localStorage
+    const storedWorkspaceId = localStorage.getItem("beevr_workspace_id");
+    if (storedWorkspaceId) {
+      setWorkspaceId(storedWorkspaceId);
+    } else {
+      // If no workspace ID, redirect to workspace setup
+      router.push("/onboarding/workspace");
+    }
+  }, [router]);
+
+  const handleSourceClick = async (sourceId: string, sourceType: string) => {
+    if (!workspaceId) return;
+    
     setConnecting(sourceId);
-    // Simulate connection
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    setSelectedSources((prev) =>
-      prev.includes(sourceId)
-        ? prev.filter((id) => id !== sourceId)
-        : [...prev, sourceId]
-    );
-    setConnecting(null);
+    setError(null);
+
+    try {
+      if (sourceType === "demo") {
+        // For demo, just mark as selected without creating a data source
+        setSelectedSources((prev) => [...prev, sourceId]);
+        setConnecting(null);
+        return;
+      }
+
+      // Check if source is already selected (toggle off)
+      if (selectedSources.includes(sourceId)) {
+        // Remove from selected sources (would also delete from DB in real app)
+        setSelectedSources((prev) => prev.filter((id) => id !== sourceId));
+        setConnecting(null);
+        return;
+      }
+
+      // Create data source record in Supabase
+      const { error: insertError } = await supabase
+        .from("data_sources")
+        .insert({
+          workspace_id: workspaceId,
+          type: sourceType,
+          name: sources.find((s) => s.id === sourceId)?.title || sourceType,
+          status: "pending",
+        });
+
+      if (insertError) {
+        setError(insertError.message);
+        setConnecting(null);
+        return;
+      }
+
+      setSelectedSources((prev) => [...prev, sourceId]);
+    } catch (err) {
+      setError("Failed to connect data source. Please try again.");
+    } finally {
+      setConnecting(null);
+    }
   };
 
   const handleContinue = () => {
@@ -102,6 +157,12 @@ export default function DataSourcePage() {
             Connect your first data source to power your company brain
           </p>
         </div>
+
+        {error && (
+          <div className="mb-6 p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-sm">
+            {error}
+          </div>
+        )}
 
         {/* Sources */}
         <div className="space-y-4 mb-8">
@@ -142,14 +203,19 @@ export default function DataSourcePage() {
                   </div>
                   <Button
                     variant={isSelected ? "secondary" : "outline"}
-                    onClick={() => handleSourceClick(source.id)}
+                    onClick={() => handleSourceClick(source.id, source.type)}
                     disabled={isConnecting}
                   >
-                    {isConnecting
-                      ? "Connecting..."
-                      : isSelected
-                      ? "Connected"
-                      : source.action}
+                    {isConnecting ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Connecting...
+                      </>
+                    ) : isSelected ? (
+                      "Connected"
+                    ) : (
+                      source.action
+                    )}
                   </Button>
                 </div>
               </div>
