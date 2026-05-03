@@ -1,261 +1,35 @@
-"use client";
+import { redirect } from "next/navigation";
+import { createClient } from "@/lib/supabase/server";
+import { AppSidebar } from "@/components/app-sidebar";
 
-import { useState } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import {
-  Brain,
-  Home,
-  MessageSquare,
-  Users,
-  FileText,
-  FolderOpen,
-  Database,
-  Bot,
-  CheckSquare,
-  Activity,
-  FileSearch,
-  Settings,
-  UserPlus,
-  HelpCircle,
-  Search,
-  Plus,
-  Bell,
-  ChevronDown,
-  Menu,
-  X,
-  Upload,
-  Workflow,
-  Link2,
-} from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { cn } from "@/lib/utils";
+export default async function AppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const supabase = await createClient();
 
-const navigation = [
-  { name: "Home", href: "/dashboard", icon: Home },
-  { name: "Brain", href: "/dashboard/brain", icon: Brain },
-  { name: "Team Spaces", href: "/dashboard/teams", icon: Users },
-  { name: "Docs", href: "/dashboard/docs", icon: FileText },
-  { name: "Collections", href: "/dashboard/collections", icon: FolderOpen },
-  { name: "Sources", href: "/dashboard/sources", icon: Database },
-  { name: "Agents", href: "/dashboard/agents", icon: Bot },
-  { name: "Approvals", href: "/dashboard/approvals", icon: CheckSquare },
-  { name: "Activity", href: "/dashboard/activity", icon: Activity },
-  { name: "Audit Logs", href: "/dashboard/audit", icon: FileSearch },
-  { name: "Settings", href: "/dashboard/settings", icon: Settings },
-];
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
 
-export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  if (!user) {
+    redirect("/login");
+  }
 
-  return (
-    <div className="min-h-screen bg-background">
-      {/* Mobile sidebar backdrop */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-40 bg-black/50 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
+  // Get user profile
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("first_name, last_name")
+    .eq("id", user.id)
+    .single();
 
-      {/* Sidebar */}
-      <aside
-        className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 bg-sidebar border-r border-sidebar-border transform transition-transform duration-200 lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        )}
-      >
-        <div className="flex flex-col h-full">
-          {/* Logo & Workspace */}
-          <div className="p-4 border-b border-sidebar-border">
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-3 w-full p-2 rounded-lg hover:bg-sidebar-accent transition-colors">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary">
-                    <Brain className="h-5 w-5 text-primary-foreground" />
-                  </div>
-                  <div className="flex-1 text-left">
-                    <p className="text-sm font-semibold text-sidebar-foreground">
-                      Acme Inc
-                    </p>
-                    <p className="text-xs text-muted-foreground">Workspace</p>
-                  </div>
-                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuItem>
-                  <Settings className="h-4 w-4 mr-2" />
-                  Workspace settings
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <UserPlus className="h-4 w-4 mr-2" />
-                  Invite teammates
-                </DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Create workspace
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+  const userProfile = {
+    id: user.id,
+    email: user.email || "",
+    firstName: profile?.first_name || user.user_metadata?.first_name || null,
+    lastName: profile?.last_name || user.user_metadata?.last_name || null,
+  };
 
-          {/* Navigation */}
-          <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-            {navigation.map((item) => {
-              const isActive = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
-              return (
-                <Link
-                  key={item.name}
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  className={cn(
-                    "flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors",
-                    isActive
-                      ? "bg-sidebar-accent text-sidebar-accent-foreground font-medium"
-                      : "text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-                  )}
-                >
-                  <item.icon className="h-4 w-4" />
-                  {item.name}
-                </Link>
-              );
-            })}
-          </nav>
-
-          {/* Bottom */}
-          <div className="p-3 border-t border-sidebar-border space-y-1">
-            <Link
-              href="/dashboard/invite"
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors"
-            >
-              <UserPlus className="h-4 w-4" />
-              Invite teammates
-            </Link>
-            <Link
-              href="#"
-              className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors"
-            >
-              <HelpCircle className="h-4 w-4" />
-              Help
-            </Link>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-3 w-full px-3 py-2 rounded-lg text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors">
-                  <Avatar className="h-6 w-6">
-                    <AvatarFallback className="text-xs bg-primary text-primary-foreground">
-                      JD
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="flex-1 text-left">John Doe</span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuItem>Profile</DropdownMenuItem>
-                <DropdownMenuItem>Preferences</DropdownMenuItem>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive">
-                  Sign out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
-        </div>
-      </aside>
-
-      {/* Main content */}
-      <div className="lg:pl-64">
-        {/* Top bar */}
-        <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-md border-b border-border">
-          <div className="flex items-center gap-4 px-4 h-14">
-            {/* Mobile menu button */}
-            <button
-              className="lg:hidden p-2 -ml-2"
-              onClick={() => setSidebarOpen(true)}
-            >
-              <Menu className="h-5 w-5" />
-            </button>
-
-            {/* Search */}
-            <div className="flex-1 max-w-xl">
-              <div className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input
-                  placeholder="Search docs, agents, sources, people..."
-                  className="pl-9 h-9 bg-muted/50"
-                />
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex items-center gap-2">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button size="sm">
-                    <Plus className="h-4 w-4 mr-1" />
-                    New
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem>
-                    <Upload className="h-4 w-4 mr-2" />
-                    Upload doc
-                  </DropdownMenuItem>
-                  <DropdownMenuItem>
-                    <Users className="h-4 w-4 mr-2" />
-                    Create team space
-                  </DropdownMenuItem>
-                  <DropdownMenuItem>
-                    <Bot className="h-4 w-4 mr-2" />
-                    Create agent
-                  </DropdownMenuItem>
-                  <DropdownMenuItem>
-                    <Link2 className="h-4 w-4 mr-2" />
-                    Connect source
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              <Button variant="ghost" size="icon" className="relative">
-                <Bell className="h-4 w-4" />
-                <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-destructive" />
-              </Button>
-
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon">
-                    <Avatar className="h-7 w-7">
-                      <AvatarFallback className="text-xs">JD</AvatarFallback>
-                    </Avatar>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem>Profile</DropdownMenuItem>
-                  <DropdownMenuItem>Settings</DropdownMenuItem>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="text-destructive">
-                    Sign out
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-          </div>
-        </header>
-
-        {/* Page content */}
-        <main>{children}</main>
-      </div>
-    </div>
-  );
+  return <AppSidebar user={userProfile}>{children}</AppSidebar>;
 }
