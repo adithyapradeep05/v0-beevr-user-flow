@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   Bot,
   Plus,
@@ -25,6 +26,7 @@ import {
   Eye,
   LayoutGrid,
   List,
+  Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -45,87 +47,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { createClient } from "@/lib/supabase/client";
 
-const agents = [
-  {
-    id: "complaint-watchdog",
-    name: "Customer Complaint Watchdog",
-    description: "Detects customer complaints and posts urgent issues to Slack",
-    team: "Support",
-    trigger: "Daily at 9 AM",
-    triggerType: "schedule",
-    status: "active",
-    lastRun: "2 hours ago",
-    successRate: 98,
-    approvals: 0,
-    risk: "yellow",
-  },
-  {
-    id: "sales-followup",
-    name: "Sales Follow-Up Agent",
-    description: "Finds leads with no reply and drafts follow-up emails",
-    team: "Sales",
-    trigger: "Every 4 hours",
-    triggerType: "schedule",
-    status: "active",
-    lastRun: "1 hour ago",
-    successRate: 95,
-    approvals: 3,
-    risk: "orange",
-  },
-  {
-    id: "support-reply",
-    name: "Support Reply Draft Agent",
-    description: "Drafts customer support replies using knowledge base",
-    team: "Support",
-    trigger: "On new email",
-    triggerType: "email",
-    status: "active",
-    lastRun: "30 minutes ago",
-    successRate: 92,
-    approvals: 2,
-    risk: "orange",
-  },
-  {
-    id: "weekly-summary",
-    name: "Weekly Team Summary",
-    description: "Summarizes Slack, docs, and email activity",
-    team: "Founders",
-    trigger: "Fridays at 5 PM",
-    triggerType: "schedule",
-    status: "active",
-    lastRun: "3 days ago",
-    successRate: 100,
-    approvals: 0,
-    risk: "yellow",
-  },
-  {
-    id: "product-feedback",
-    name: "Product Feedback Agent",
-    description: "Clusters feature requests and bugs from customer feedback",
-    team: "Product",
-    trigger: "Daily at 6 PM",
-    triggerType: "schedule",
-    status: "paused",
-    lastRun: "1 week ago",
-    successRate: 88,
-    approvals: 0,
-    risk: "green",
-  },
-  {
-    id: "promise-watchdog",
-    name: "Promise Watchdog",
-    description: "Tracks promises made to customers in emails",
-    team: "Sales",
-    trigger: "On new email",
-    triggerType: "email",
-    status: "draft",
-    lastRun: "Never",
-    successRate: 0,
-    approvals: 0,
-    risk: "green",
-  },
-];
+interface Agent {
+  id: string;
+  name: string;
+  description: string | null;
+  status: string;
+  config: any;
+  risk_level: string;
+  template_id: string | null;
+  created_at: string;
+  updated_at: string;
+  creator?: {
+    id: string;
+    first_name: string | null;
+    last_name: string | null;
+  };
+}
 
 const getRiskColor = (risk: string) => {
   switch (risk) {
@@ -177,23 +116,63 @@ const getStatusBadge = (status: string) => {
   }
 };
 
-const getTriggerIcon = (type: string) => {
-  switch (type) {
-    case "schedule":
-      return <Calendar className="h-3 w-3" />;
-    case "email":
-      return <Mail className="h-3 w-3" />;
-    case "slack":
-      return <MessageSquare className="h-3 w-3" />;
-    default:
-      return <Zap className="h-3 w-3" />;
-  }
-};
-
 export default function AgentsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [agents, setAgents] = useState<Agent[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const router = useRouter();
+  const supabase = createClient();
+
+  useEffect(() => {
+    fetchAgents();
+  }, []);
+
+  const fetchAgents = async () => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/agents");
+      if (response.ok) {
+        const data = await response.json();
+        setAgents(data);
+      } else if (response.status === 401) {
+        router.push("/login");
+      } else {
+        setError("Failed to load agents");
+      }
+    } catch (err) {
+      setError("Failed to load agents");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleDeleteAgent = async (agentId: string) => {
+    if (!confirm("Are you sure you want to delete this agent?")) return;
+    try {
+      const response = await fetch(`/api/agents/${agentId}`, { method: "DELETE" });
+      if (response.ok) {
+        setAgents(agents.filter((a) => a.id !== agentId));
+      }
+    } catch (err) {
+      console.error("Failed to delete agent:", err);
+    }
+  };
+
+  const handleRunAgent = async (agentId: string) => {
+    try {
+      const response = await fetch(`/api/agents/${agentId}/run`, { method: "POST" });
+      if (response.ok) {
+        const data = await response.json();
+        alert(`Agent run started! Run ID: ${data.run_id}`);
+      }
+    } catch (err) {
+      console.error("Failed to run agent:", err);
+    }
+  };
 
   const filteredAgents = agents.filter((agent) => {
     const matchesSearch = agent.name
@@ -203,6 +182,14 @@ export default function AgentsPage() {
       statusFilter === "all" || agent.status === statusFilter;
     return matchesSearch && matchesStatus;
   });
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
 
   return (
     <div className="p-6">
@@ -276,7 +263,12 @@ export default function AgentsPage() {
         </div>
 
         <TabsContent value="all" className="mt-6">
-          {viewMode === "grid" ? (
+          {filteredAgents.length === 0 ? (
+            <div className="text-center py-12 text-muted-foreground">
+              <Bot className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>No agents yet. Create your first agent to get started.</p>
+            </div>
+          ) : viewMode === "grid" ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredAgents.map((agent) => (
                 <AgentCard key={agent.id} agent={agent} />
@@ -325,7 +317,7 @@ export default function AgentsPage() {
   );
 }
 
-function AgentCard({ agent }: { agent: (typeof agents)[0] }) {
+function AgentCard({ agent }: { agent: Agent }) {
   return (
     <Link href={`/dashboard/agents/${agent.id}`}>
       <Card className="h-full hover:shadow-lg transition-shadow cursor-pointer group">
@@ -339,7 +331,9 @@ function AgentCard({ agent }: { agent: (typeof agents)[0] }) {
                 <h3 className="font-semibold text-foreground text-sm group-hover:text-primary transition-colors line-clamp-1">
                   {agent.name}
                 </h3>
-                <p className="text-xs text-muted-foreground">{agent.team}</p>
+                <p className="text-xs text-muted-foreground">
+                  {agent.creator ? `${agent.creator.first_name || ""} ${agent.creator.last_name || ""}`.trim() || "Unknown" : "Unknown"}
+                </p>
               </div>
             </div>
             <DropdownMenu>
@@ -354,7 +348,7 @@ function AgentCard({ agent }: { agent: (typeof agents)[0] }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleRunAgent(agent.id)}>
                   <Play className="h-4 w-4 mr-2" />
                   Run now
                 </DropdownMenuItem>
@@ -367,7 +361,7 @@ function AgentCard({ agent }: { agent: (typeof agents)[0] }) {
                   Duplicate
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive">
+                <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteAgent(agent.id)}>
                   <Trash2 className="h-4 w-4 mr-2" />
                   Delete
                 </DropdownMenuItem>
@@ -376,31 +370,24 @@ function AgentCard({ agent }: { agent: (typeof agents)[0] }) {
           </div>
 
           <p className="text-sm text-muted-foreground line-clamp-2 mb-4">
-            {agent.description}
+            {agent.description || "No description"}
           </p>
 
           <div className="flex items-center gap-2 mb-4">
             {getStatusBadge(agent.status)}
-            <Badge variant="outline" className={getRiskColor(agent.risk)}>
-              {agent.risk === "green" && "Low risk"}
-              {agent.risk === "yellow" && "Medium risk"}
-              {agent.risk === "orange" && "High risk"}
+            <Badge variant="outline" className={getRiskColor(agent.risk_level || "green")}>
+              {agent.risk_level === "green" && "Low risk"}
+              {agent.risk_level === "yellow" && "Medium risk"}
+              {agent.risk_level === "orange" && "High risk"}
+              {(!agent.risk_level || agent.risk_level === "green") && "Low risk"}
             </Badge>
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t border-border text-xs text-muted-foreground">
             <div className="flex items-center gap-1">
-              {getTriggerIcon(agent.triggerType)}
-              <span>{agent.trigger}</span>
+              <Zap className="h-3 w-3" />
+              <span>{agent.config?.trigger?.schedule || "Manual"}</span>
             </div>
-            {agent.approvals > 0 && (
-              <Badge
-                variant="outline"
-                className="bg-warning/20 text-warning border-warning/50"
-              >
-                {agent.approvals} pending
-              </Badge>
-            )}
           </div>
         </CardContent>
       </Card>
@@ -408,7 +395,7 @@ function AgentCard({ agent }: { agent: (typeof agents)[0] }) {
   );
 }
 
-function AgentListItem({ agent }: { agent: (typeof agents)[0] }) {
+function AgentListItem({ agent }: { agent: Agent }) {
   return (
     <Link href={`/dashboard/agents/${agent.id}`}>
       <Card className="hover:shadow-md transition-shadow cursor-pointer group">
@@ -426,21 +413,17 @@ function AgentListItem({ agent }: { agent: (typeof agents)[0] }) {
                 {getStatusBadge(agent.status)}
               </div>
               <p className="text-sm text-muted-foreground truncate">
-                {agent.description}
+                {agent.description || "No description"}
               </p>
             </div>
 
             <div className="hidden md:flex items-center gap-4 text-sm text-muted-foreground">
               <div className="flex items-center gap-1">
-                {getTriggerIcon(agent.triggerType)}
-                <span>{agent.trigger}</span>
+                <Zap className="h-3 w-3" />
+                <span>{agent.config?.trigger?.schedule || "Manual"}</span>
               </div>
-              <div className="flex items-center gap-1">
-                <Clock className="h-3 w-3" />
-                <span>{agent.lastRun}</span>
-              </div>
-              <Badge variant="outline" className={getRiskColor(agent.risk)}>
-                {agent.risk}
+              <Badge variant="outline" className={getRiskColor(agent.risk_level || "green")}>
+                {agent.risk_level || "green"}
               </Badge>
             </div>
 
@@ -456,7 +439,7 @@ function AgentListItem({ agent }: { agent: (typeof agents)[0] }) {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem>
+                <DropdownMenuItem onClick={() => handleRunAgent(agent.id)}>
                   <Play className="h-4 w-4 mr-2" />
                   Run now
                 </DropdownMenuItem>
@@ -469,7 +452,7 @@ function AgentListItem({ agent }: { agent: (typeof agents)[0] }) {
                   Duplicate
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive">
+                <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteAgent(agent.id)}>
                   <Trash2 className="h-4 w-4 mr-2" />
                   Delete
                 </DropdownMenuItem>

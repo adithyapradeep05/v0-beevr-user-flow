@@ -49,6 +49,22 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
+  // Check onboarding completion for dashboard access
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("onboarding_completed, current_workspace_id")
+      .eq("id", user.id)
+      .single();
+
+    // If user is on dashboard but hasn't completed onboarding, redirect
+    if (profile && !profile.onboarding_completed && request.nextUrl.pathname.startsWith("/dashboard")) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/onboarding/workspace";
+      return NextResponse.redirect(url);
+    }
+  }
+
   // Redirect authenticated users away from auth pages
   const authPaths = ["/login", "/signup"];
   const isAuthPath = authPaths.some((path) =>

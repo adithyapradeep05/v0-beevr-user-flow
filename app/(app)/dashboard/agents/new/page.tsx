@@ -26,6 +26,20 @@ import {
 } from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { createClient } from "@/lib/supabase/client";
+
+interface AgentPlan {
+  name: string;
+  description: string;
+  trigger: {
+    type: string;
+    schedule: string;
+  };
+  dataSources: string[];
+  steps: string[];
+  riskLevel: string;
+  config: any;
+}
 
 export default function NewAgentPage() {
   const router = useRouter();
@@ -35,19 +49,122 @@ export default function NewAgentPage() {
   const [dataAccess, setDataAccess] = useState("");
   const [riskMode, setRiskMode] = useState("safe");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [agentId, setAgentId] = useState<string | null>(null);
+  const [plan, setPlan] = useState<AgentPlan | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const supabase = createClient();
 
   const handleGenerate = async () => {
+    if (!prompt.trim()) return;
+
     setIsGenerating(true);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    setStep("plan");
-    setIsGenerating(false);
+    setError(null);
+
+    try {
+      // Call MiniMax AI to generate agent plan
+      const planResponse = await fetch("/api/agents/generate-plan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+
+      let generatedPlan: AgentPlan;
+      if (planResponse.ok) {
+        const planData = await planResponse.json();
+        generatedPlan = planData.plan;
+      } else {
+        // Fallback to simple plan if AI generation fails
+        generatedPlan = {
+          name: `Agent: ${prompt.substring(0, 30)}`,
+          description: prompt,
+          trigger: {
+            type: "schedule",
+            schedule: "Every weekday at 9 AM",
+          },
+          dataSources: ["Gmail", "Slack", "Knowledge Base"],
+          steps: [
+            "Analyze incoming data",
+            "Extract relevant information",
+            "Process and categorize",
+            "Generate response",
+            "Notify stakeholders",
+          ],
+          riskLevel: riskMode,
+          config: { prompt },
+        };
+      }
+
+      // Create agent in Supabase
+      const response = await fetch("/api/agents", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: generatedPlan.name,
+          description: generatedPlan.description,
+          status: "draft",
+          config: {
+            prompt,
+            teamSpace,
+            dataAccess,
+            riskMode,
+            trigger: generatedPlan.trigger,
+            dataSources: generatedPlan.dataSources,
+            steps: generatedPlan.steps,
+          },
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Failed to create agent");
+      }
+
+      const agent = await response.json();
+      setAgentId(agent.id);
+      setPlan(generatedPlan);
+      setStep("plan");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to generate agent");
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   const handleCreateWorkflow = () => {
-    router.push("/dashboard/agents/complaint-watchdog/canvas");
+    if (agentId) {
+      router.push(`/dashboard/agents/${agentId}/canvas`);
+    }
   };
 
-  if (step === "plan") {
+  const handlePublish = async () => {
+    if (!agentId || !plan) return;
+
+    try {
+      const response = await fetch(`/api/agents/${agentId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: plan.name,
+          description: plan.description,
+          status: "active",
+          config: {
+            ...plan.config,
+            trigger: plan.trigger,
+            dataSources: plan.dataSources,
+            steps: plan.steps,
+          },
+          risk_level: plan.riskLevel === "safe" ? "green" : plan.riskLevel === "internal" ? "yellow" : plan.riskLevel === "approval" ? "orange" : "red",
+        }),
+      });
+
+      if (response.ok) {
+        router.push("/dashboard/agents");
+      }
+    } catch (err) {
+      console.error("Failed to publish agent:", err);
+    }
+  };
+
+  if (step === "plan" && plan) {
     return (
       <div className="p-6 max-w-4xl mx-auto">
         {/* Header */}
@@ -71,9 +188,9 @@ export default function NewAgentPage() {
                 <Bot className="h-6 w-6" />
               </div>
               <div>
-                <CardTitle>Customer Complaint Watchdog</CardTitle>
+                <CardTitle>{plan.name}</CardTitle>
                 <p className="text-sm text-muted-foreground">
-                  Finds urgent customer complaints and posts summaries to Slack
+                  {plan.description}
                 </p>
               </div>
             </div>
@@ -85,7 +202,7 @@ export default function NewAgentPage() {
               <div>
                 <p className="font-medium text-foreground">Runs</p>
                 <p className="text-sm text-muted-foreground">
-                  Every weekday at 9 AM
+                  {plan.trigger.schedule}
                 </p>
               </div>
             </div>
@@ -97,9 +214,9 @@ export default function NewAgentPage() {
                 Uses
               </h3>
               <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary">Gmail support label</Badge>
-                <Badge variant="secondary">Slack #support</Badge>
-                <Badge variant="secondary">Support Knowledge Base</Badge>
+                {plan.dataSources.map((source, i) => (
+                  <Badge key={i} variant="secondary">{source}</Badge>
+                ))}
               </div>
             </div>
 
@@ -107,14 +224,7 @@ export default function NewAgentPage() {
             <div>
               <h3 className="font-medium text-foreground mb-3">Steps</h3>
               <ol className="space-y-2">
-                {[
-                  "Find customer messages from the last 24 hours",
-                  "Detect complaints and urgent issues",
-                  "Group issues by theme",
-                  "Identify affected customers",
-                  "Post summary to #support",
-                  "Flag urgent issues separately",
-                ].map((step, i) => (
+                {plan.steps.map((stepText, i) => (
                   <li
                     key={i}
                     className="flex items-center gap-3 text-sm text-muted-foreground"
@@ -122,7 +232,7 @@ export default function NewAgentPage() {
                     <div className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs font-medium">
                       {i + 1}
                     </div>
-                    {step}
+                    {stepText}
                   </li>
                 ))}
               </ol>
@@ -137,11 +247,11 @@ export default function NewAgentPage() {
               <div className="space-y-2 text-sm">
                 <div className="flex items-center gap-2 text-success">
                   <Check className="h-4 w-4" />
-                  Internal Slack post: automatic
+                  Internal actions: automatic
                 </div>
                 <div className="flex items-center gap-2 text-muted-foreground">
                   <AlertTriangle className="h-4 w-4" />
-                  External customer replies: not allowed
+                  External actions: requires approval
                 </div>
               </div>
             </div>
@@ -153,9 +263,9 @@ export default function NewAgentPage() {
                 Warnings
               </h3>
               <ul className="text-sm text-muted-foreground space-y-1">
-                <li>This agent reads customer emails</li>
-                <li>This agent writes to Slack</li>
-                <li>This agent does not send external emails</li>
+                <li>This agent reads data from connected sources</li>
+                <li>This agent can perform internal actions (Slack, docs)</li>
+                <li>External actions require approval</li>
               </ul>
             </div>
           </CardContent>
@@ -163,14 +273,16 @@ export default function NewAgentPage() {
 
         {/* Actions */}
         <div className="flex gap-3">
-          <Button onClick={handleCreateWorkflow} className="flex-1">
-            Generate visual workflow
+          <Button onClick={handlePublish} className="flex-1">
+            Publish agent
             <ArrowRight className="h-4 w-4 ml-2" />
           </Button>
-          <Button variant="outline" onClick={() => setStep("prompt")}>
-            Edit prompt
+          <Button variant="outline" onClick={handleCreateWorkflow}>
+            Edit visual workflow
           </Button>
-          <Button variant="ghost">Cancel</Button>
+          <Button variant="ghost" onClick={() => router.push("/dashboard/agents")}>
+            Cancel
+          </Button>
         </div>
       </div>
     );

@@ -146,7 +146,7 @@ export default function WorkspaceSetupPage() {
         return;
       }
 
-      // Update user profile with metadata
+      // Update user profile with metadata and mark onboarding as completed
       await supabase.auth.updateUser({
         data: {
           company_size: companySize,
@@ -155,6 +155,15 @@ export default function WorkspaceSetupPage() {
           current_workspace_id: workspace.id,
         },
       });
+
+      // Mark onboarding as completed in profiles table
+      await supabase
+        .from("profiles")
+        .update({
+          onboarding_completed: true,
+          current_workspace_id: workspace.id,
+        })
+        .eq("id", user.id);
 
       // Store workspace ID in localStorage for easy access
       localStorage.setItem("beevr_workspace_id", workspace.id);
