@@ -72,6 +72,8 @@ interface Approval {
 type FilterTab = 'pending' | 'approved' | 'rejected' | 'all'
 type SortOption = 'newest' | 'oldest' | 'highest_risk'
 
+export const dynamic = "force-dynamic";
+
 export default function ApprovalsPage() {
   const supabase = createClient()
   const [approvals, setApprovals] = useState<Approval[]>([])

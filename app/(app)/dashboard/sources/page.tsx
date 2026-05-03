@@ -108,6 +108,8 @@ const sourceConfig: Record<
   },
 };
 
+export const dynamic = "force-dynamic";
+
 export default function SourcesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();

@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  const next = searchParams.get("next") ?? "/onboarding/workspace";
+  let next = searchParams.get("next") ?? "/onboarding/workspace";
 
   if (code) {
     const supabase = await createClient();
@@ -12,14 +12,14 @@ export async function GET(request: Request) {
 
     if (!authError && user) {
       // Check if profile exists
-      const { data: profile } = await supabase
+      const { data: existingProfile } = await supabase
         .from("profiles")
         .select("id")
         .eq("id", user.id)
         .single();
 
       // Auto-create profile if it doesn't exist
-      if (!profile) {
+      if (!existingProfile) {
         const fullName = user.user_metadata?.full_name?.split(" ") || [];
         const firstName = user.user_metadata?.first_name || fullName[0] || null;
         const lastName = user.user_metadata?.last_name || fullName.slice(1).join(" ") || null;

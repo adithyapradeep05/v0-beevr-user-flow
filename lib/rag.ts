@@ -1,14 +1,21 @@
 import OpenAI from "openai";
 import { createClient } from "@/lib/supabase/server";
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
-});
-
 const EMBEDDING_MODEL = "text-embedding-3-small";
 const EMBEDDING_DIMENSIONS = 1536;
 const DEFAULT_CHUNK_SIZE = 512;
 const DEFAULT_CHUNK_OVERLAP = 50;
+
+let openaiClient: OpenAI | null = null;
+
+function getOpenAIClient(): OpenAI {
+  if (!openaiClient) {
+    openaiClient = new OpenAI({
+      apiKey: process.env.OPENAI_API_KEY || "sk-dummy",
+    });
+  }
+  return openaiClient;
+}
 
 export interface Source {
   id: string;
@@ -50,7 +57,8 @@ export interface SearchResult {
  * Generates an embedding for a given text using OpenAI's embedding model.
  */
 export async function generateEmbedding(text: string): Promise<number[]> {
-  const response = await openai.embeddings.create({
+  const client = getOpenAIClient();
+  const response = await client.embeddings.create({
     model: EMBEDDING_MODEL,
     input: text,
     dimensions: EMBEDDING_DIMENSIONS,
@@ -66,11 +74,12 @@ export async function generateEmbeddingsBatch(
   texts: string[],
   batchSize: number = 100
 ): Promise<number[][]> {
+  const client = getOpenAIClient();
   const embeddings: number[][] = [];
 
   for (let i = 0; i < texts.length; i += batchSize) {
     const batch = texts.slice(i, i + batchSize);
-    const response = await openai.embeddings.create({
+    const response = await client.embeddings.create({
       model: EMBEDDING_MODEL,
       input: batch,
       dimensions: EMBEDDING_DIMENSIONS,
@@ -360,3 +369,161 @@ export function formatSearchResults(
 }
 
 export { EMBEDDING_MODEL, EMBEDDING_DIMENSIONS };
+
+/**
+ * Streams a RAG query response using OpenAI chat completions with streaming.
+ * Searches Supabase vector store for context, then generates a streamed response.
+ */
+export async function* streamRAGQuery(
+  message: string,
+  workspaceId: string,
+  conversationContext: Array<{ role: string; content: string }>
+): AsyncGenerator<StreamChunk> {
+  const supabase = await createClient();
+
+  // First, embed the user's query for vector search
+  const queryEmbedding = await generateEmbedding(message);
+
+  // Search Supabase for relevant documents using vector similarity
+  const { data: searchResults } = await supabase.rpc("match_documents", {
+    query_embedding: queryEmbedding,
+    match_workspace_id: workspaceId,
+    match_threshold: 0.5,
+    match_count: 10,
+  });
+
+  const results: SearchResult[] = (searchResults || []).map((r: any) => ({
+    id: r.id,
+    workspace_id: r.workspace_id,
+    title: r.title,
+    content: r.content,
+    file_type: r.file_type,
+    metadata: r.metadata,
+    similarity: r.similarity,
+  }));
+
+  // If no docs found, yield a message and stop
+  if (results.length === 0) {
+    yield {
+      type: "text",
+      content: "I couldn't find any relevant documents in your workspace to answer this question. Try uploading some documents first!",
+    };
+    return;
+  }
+
+  // Build context string from search results
+  const contextString = buildContextString(results);
+
+  // Build messages array with system prompt, context, and conversation history
+  const systemPrompt = `You are Beevr, an intelligent assistant that helps team members find and synthesize information from their company's knowledge base.
+
+When answering:
+1. Use the provided context from company documents
+2. If the answer is spread across multiple sources, synthesize them coherently
+3. If the context doesn't contain enough information, say so honestly
+4. Be specific and cite which documents support your answer
+5. Keep responses concise but thorough
+
+Context from company documents:
+${contextString}`;
+
+  const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+    { role: "system", content: systemPrompt },
+    ...conversationContext.map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    })),
+    { role: "user", content: message },
+  ];
+
+  // Stream the response from OpenAI
+  const client = getOpenAIClient();
+  const stream = await client.chat.completions.create({
+    model: "gpt-4o-mini",
+    messages,
+    stream: true,
+    temperature: 0.7,
+    max_tokens: 2000,
+  });
+
+  for await (const chunk of stream) {
+    const content = chunk.choices[0]?.delta?.content;
+    if (content) {
+      yield { type: "text", content };
+    }
+  }
+
+  // Yield sources
+  for (const result of results.slice(0, 3)) {
+    yield {
+      type: "source",
+      source: {
+        id: result.id,
+        type: result.file_type,
+        title: result.title,
+        link: `/dashboard/docs/${result.id}`,
+        content: result.content.slice(0, 200) + "...",
+        similarity: result.similarity,
+      },
+    };
+  }
+
+  yield { type: "done", content: "" };
+}
+
+/**
+ * Generates follow-up suggestions based on query, answer, and conversation context.
+ */
+export async function generateSuggestions(
+  query: string,
+  answer: string,
+  conversationContext: Array<{ role: string; content: string }>
+): Promise<string[]> {
+  const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
+    {
+      role: "system",
+      content: `You are Beevr, an intelligent assistant helping users explore their company's knowledge base.
+Based on the conversation, generate 3 natural follow-up questions the user might ask.
+These should be concise (under 60 characters each), specific to the topic, and help deepen understanding.
+Return ONLY a JSON array of strings, nothing else.`,
+    },
+    ...conversationContext.map((m) => ({
+      role: m.role as "user" | "assistant",
+      content: m.content,
+    })),
+    {
+      role: "user",
+      content: `User asked: "${query}"
+Your answer mentioned: "${answer.slice(0, 200)}..."
+Generate 3 follow-up questions the user might ask next:`,
+    },
+  ];
+
+  try {
+    const client = getOpenAIClient();
+    const response = await client.chat.completions.create({
+      model: "gpt-4o-mini",
+      messages,
+      temperature: 0.8,
+      max_tokens: 300,
+    });
+
+    const content = response.choices[0]?.message?.content;
+    if (!content) return [];
+
+    // Try to parse as JSON array
+    const parsed = JSON.parse(content);
+    if (Array.isArray(parsed)) {
+      return parsed.slice(0, 3);
+    }
+  } catch (error) {
+    console.error("Suggestion generation error:", error);
+  }
+
+  // Fallback suggestions
+  return [
+    "Can you tell me more about this?",
+    "What are the key takeaways?",
+    "How does this compare to similar cases?",
+  ];
+}

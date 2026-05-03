@@ -116,6 +116,8 @@ const getStatusBadge = (status: string) => {
   }
 };
 
+export const dynamic = "force-dynamic";
+
 export default function AgentsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");

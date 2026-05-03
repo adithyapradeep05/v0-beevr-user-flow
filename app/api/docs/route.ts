@@ -19,6 +19,17 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Get user's workspace
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("current_workspace_id")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile?.current_workspace_id) {
+    return NextResponse.json({ error: "No workspace found" }, { status: 400 });
+  }
+
   let query = supabase
     .from("docs")
     .select(
@@ -29,11 +40,11 @@ export async function GET(request: Request) {
     `,
       { count: "exact" }
     )
-    .eq("user_id", user.id)
+    .eq("workspace_id", profile.current_workspace_id)
     .order("created_at", { ascending: false });
 
   if (search) {
-    query = query.ilike("name", `%${search}%`);
+    query = query.ilike("title", `%${search}%`);
   }
 
   if (status) {
@@ -74,14 +85,25 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
+  // Get user's workspace
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("current_workspace_id")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile?.current_workspace_id) {
+    return NextResponse.json({ error: "No workspace found" }, { status: 400 });
+  }
+
   const body = await request.json();
-  const { name, type, size, storage_path, content, metadata, collection_id } =
-    body;
+  const { name, type, size, storage_path, content, metadata, collection_id } = body;
 
   // Create document record
   const { data: doc, error: docError } = await supabase
     .from("docs")
     .insert({
+      workspace_id: profile.current_workspace_id,
       user_id: user.id,
       name,
       type,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
   Brain,
@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { createClient } from "@/lib/supabase/client";
+
+export const dynamic = "force-dynamic";
 
 const sources = [
   {
@@ -61,11 +63,12 @@ const sources = [
 
 export default function DataSourcePage() {
   const router = useRouter();
-  const supabase = createClient();
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
   const [connecting, setConnecting] = useState<string | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const supabase = createClient();
 
   useEffect(() => {
     // Get workspace ID from localStorage

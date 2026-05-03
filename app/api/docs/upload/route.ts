@@ -97,6 +97,7 @@ export async function POST(request: Request) {
           .from("docs")
           .insert({
             workspace_id: profile.current_workspace_id,
+            user_id: user.id,
             title: parsed.title,
             content: parsed.content,
             file_type: parsed.fileType,
@@ -105,7 +106,7 @@ export async function POST(request: Request) {
               file_size: file.size,
               chunk_count: chunks.length,
             },
-            embeddings: Array(EMBEDDING_DIMENSIONS).fill(0), // Placeholder, will be updated
+            status: "pending",
           })
           .select()
           .single();
@@ -165,9 +166,3 @@ export async function POST(request: Request) {
     );
   }
 }
-
-export const config = {
-  api: {
-    bodyParser: false,
-  },
-};

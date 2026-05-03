@@ -77,6 +77,8 @@ const initialMessages: Message[] = [
   },
 ];
 
+export const dynamic = "force-dynamic";
+
 export default function BrainChatPage() {
   const [messages, setMessages] = useState<Message[]>(initialMessages);
   const [sessions, setSessions] = useState<Session[]>([]);
