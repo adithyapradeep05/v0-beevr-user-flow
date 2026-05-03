@@ -3,7 +3,7 @@ import { addMemory, formatMemoriesForPrompt, searchMemories } from "@/lib/memory
 import { streamRAGQuery } from "@/lib/rag";
 import { NextRequest, NextResponse } from "next/server";
 
-export const runtime = "edge";
+export const runtime = "nodejs";
 
 async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
   try {
