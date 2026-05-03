@@ -1,322 +1,316 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  Bot,
   ArrowLeft,
-  ArrowRight,
   Sparkles,
-  Loader2,
-  Shield,
-  Database,
-  Clock,
-  AlertTriangle,
-  Check,
+  Bot,
+  Webhook,
+  Calendar,
+  MessageSquare,
+  Play,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 
+type TriggerType = "Webhook" | "Schedule" | "Chat";
+
+const triggerOptions: { value: TriggerType; icon: typeof Webhook; label: string }[] = [
+  { value: "Webhook", icon: Webhook, label: "Webhook" },
+  { value: "Schedule", icon: Calendar, label: "Schedule" },
+  { value: "Chat", icon: MessageSquare, label: "Chat" },
+];
+
+// Node data for the visual canvas
+const nodes = [
+  { id: "trigger", label: "Trigger", color: "#f59e0b", borderColor: "#f59e0b", icon: Webhook },
+  { id: "query", label: "Query", color: "#3b82f6", borderColor: "#3b82f6", icon: Bot },
+  { id: "reason", label: "Reason", color: "#a855f7", borderColor: "#a855f7", icon: Bot },
+  { id: "condition", label: "Condition", color: "#eab308", borderColor: "#eab308", icon: Bot },
+  { id: "action", label: "Action", color: "#22c55e", borderColor: "#22c55e", icon: Bot },
+  { id: "output", label: "Output", color: "#71717a", borderColor: "#71717a", icon: Bot },
+];
+
+const steps = [
+  "Receive webhook trigger with customer email data",
+  "Query knowledge base for relevant answers",
+  "Analyze context using AI reasoning",
+  "Check if confidence threshold is met",
+  "Send draft response to approval queue",
+  "Deliver final response to customer",
+];
+
+interface PlanData {
+  name: string;
+  triggerType: TriggerType;
+}
+
 export default function NewAgentPage() {
-  const router = useRouter();
-  const [step, setStep] = useState<"prompt" | "plan">("prompt");
-  const [prompt, setPrompt] = useState("");
-  const [teamSpace, setTeamSpace] = useState("");
-  const [dataAccess, setDataAccess] = useState("");
-  const [riskMode, setRiskMode] = useState("safe");
+  const [description, setDescription] = useState("");
+  const [triggerType, setTriggerType] = useState<TriggerType>("Webhook");
   const [isGenerating, setIsGenerating] = useState(false);
+  const [showPlan, setShowPlan] = useState(false);
+  const [planData, setPlanData] = useState<PlanData | null>(null);
 
   const handleGenerate = async () => {
     setIsGenerating(true);
-    await new Promise((resolve) => setTimeout(resolve, 2000));
-    setStep("plan");
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    setPlanData({
+      name: "Customer Response Agent",
+      triggerType,
+    });
+    setShowPlan(true);
     setIsGenerating(false);
   };
 
-  const handleCreateWorkflow = () => {
-    router.push("/dashboard/agents/complaint-watchdog/canvas");
-  };
-
-  if (step === "plan") {
-    return (
-      <div className="p-6 max-w-4xl mx-auto">
-        {/* Header */}
-        <div className="flex items-center gap-4 mb-8">
-          <Button variant="ghost" size="icon" onClick={() => setStep("prompt")}>
-            <ArrowLeft className="h-4 w-4" />
-          </Button>
-          <div>
-            <h1 className="text-2xl font-bold text-foreground">Agent Plan</h1>
-            <p className="text-muted-foreground">
-              Review and customize before building
-            </p>
-          </div>
-        </div>
-
-        {/* Plan Card */}
-        <Card className="mb-6">
-          <CardHeader>
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Bot className="h-6 w-6" />
-              </div>
-              <div>
-                <CardTitle>Customer Complaint Watchdog</CardTitle>
-                <p className="text-sm text-muted-foreground">
-                  Finds urgent customer complaints and posts summaries to Slack
-                </p>
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            {/* Schedule */}
-            <div className="flex items-center gap-4 p-4 rounded-lg bg-muted">
-              <Clock className="h-5 w-5 text-muted-foreground" />
-              <div>
-                <p className="font-medium text-foreground">Runs</p>
-                <p className="text-sm text-muted-foreground">
-                  Every weekday at 9 AM
-                </p>
-              </div>
-            </div>
-
-            {/* Data Sources */}
-            <div>
-              <h3 className="font-medium text-foreground mb-3 flex items-center gap-2">
-                <Database className="h-4 w-4" />
-                Uses
-              </h3>
-              <div className="flex flex-wrap gap-2">
-                <Badge variant="secondary">Gmail support label</Badge>
-                <Badge variant="secondary">Slack #support</Badge>
-                <Badge variant="secondary">Support Knowledge Base</Badge>
-              </div>
-            </div>
-
-            {/* Steps */}
-            <div>
-              <h3 className="font-medium text-foreground mb-3">Steps</h3>
-              <ol className="space-y-2">
-                {[
-                  "Find customer messages from the last 24 hours",
-                  "Detect complaints and urgent issues",
-                  "Group issues by theme",
-                  "Identify affected customers",
-                  "Post summary to #support",
-                  "Flag urgent issues separately",
-                ].map((step, i) => (
-                  <li
-                    key={i}
-                    className="flex items-center gap-3 text-sm text-muted-foreground"
-                  >
-                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-muted text-xs font-medium">
-                      {i + 1}
-                    </div>
-                    {step}
-                  </li>
-                ))}
-              </ol>
-            </div>
-
-            {/* Approvals */}
-            <div>
-              <h3 className="font-medium text-foreground mb-3 flex items-center gap-2">
-                <Shield className="h-4 w-4" />
-                Approvals
-              </h3>
-              <div className="space-y-2 text-sm">
-                <div className="flex items-center gap-2 text-success">
-                  <Check className="h-4 w-4" />
-                  Internal Slack post: automatic
-                </div>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <AlertTriangle className="h-4 w-4" />
-                  External customer replies: not allowed
-                </div>
-              </div>
-            </div>
-
-            {/* Warnings */}
-            <div className="p-4 rounded-lg bg-warning/10 border border-warning/30">
-              <h3 className="font-medium text-warning mb-2 flex items-center gap-2">
-                <AlertTriangle className="h-4 w-4" />
-                Warnings
-              </h3>
-              <ul className="text-sm text-muted-foreground space-y-1">
-                <li>This agent reads customer emails</li>
-                <li>This agent writes to Slack</li>
-                <li>This agent does not send external emails</li>
-              </ul>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Actions */}
-        <div className="flex gap-3">
-          <Button onClick={handleCreateWorkflow} className="flex-1">
-            Generate visual workflow
-            <ArrowRight className="h-4 w-4 ml-2" />
-          </Button>
-          <Button variant="outline" onClick={() => setStep("prompt")}>
-            Edit prompt
-          </Button>
-          <Button variant="ghost">Cancel</Button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="p-6 max-w-3xl mx-auto">
+    <div className="min-h-screen" style={{ backgroundColor: "#0a0a0a" }}>
       {/* Header */}
-      <div className="flex items-center gap-4 mb-8">
+      <div
+        className="border-b px-6 py-4 flex items-center gap-4"
+        style={{ borderColor: "#262626", backgroundColor: "#141414" }}
+      >
         <Link href="/dashboard/agents">
-          <Button variant="ghost" size="icon">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="text-zinc-400 hover:text-white hover:bg-zinc-800"
+          >
             <ArrowLeft className="h-4 w-4" />
           </Button>
         </Link>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">Create Agent</h1>
-          <p className="text-muted-foreground">
-            Describe what you want to automate in plain English
+          <h1 className="text-2xl font-bold text-white">Create Agent</h1>
+          <p className="text-sm text-zinc-400 mt-1">
+            Describe what you want to automate
           </p>
         </div>
       </div>
 
-      {/* Form */}
-      <Card>
-        <CardContent className="p-6 space-y-6">
-          {/* Prompt */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              What should this agent do?
-            </label>
-            <Textarea
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Every weekday, check customer emails for complaints, summarize urgent issues, and post them in #support."
-              className="min-h-32 text-base"
-            />
-          </div>
-
-          {/* Settings */}
-          <div className="grid sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-2">
-                Team space
-              </label>
-              <Select value={teamSpace} onValueChange={setTeamSpace}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select team" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="support">Support</SelectItem>
-                  <SelectItem value="sales">Sales</SelectItem>
-                  <SelectItem value="product">Product</SelectItem>
-                  <SelectItem value="founders">Founders</SelectItem>
-                </SelectContent>
-              </Select>
+      {/* Content */}
+      <div className="max-w-4xl mx-auto p-6">
+        {!showPlan ? (
+          <>
+            {/* Description textarea */}
+            <div className="mb-6">
+              <Textarea
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="e.g., Automatically respond to customer support emails within 1 hour with answers from our knowledge base"
+                className="min-h-48 text-base resize-none border-zinc-700 bg-zinc-900 text-white placeholder:text-zinc-500 focus:ring-amber-500 focus:ring-offset-2 focus:ring-offset-zinc-900"
+                style={{
+                  outline: "none",
+                  boxShadow: description ? "0 0 0 2px #f59e0b40" : undefined,
+                }}
+              />
             </div>
 
-            <div>
-              <label className="block text-sm font-medium text-foreground mb-2">
-                Data access
-              </label>
-              <Select value={dataAccess} onValueChange={setDataAccess}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select access" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="team">Team data only</SelectItem>
-                  <SelectItem value="workspace">Whole workspace</SelectItem>
-                  <SelectItem value="custom">Custom selection</SelectItem>
-                </SelectContent>
-              </Select>
+            {/* Generate button */}
+            <div className="flex justify-center mb-8">
+              <Button
+                onClick={handleGenerate}
+                disabled={!description || isGenerating}
+                className="text-black font-semibold px-8"
+                style={{ backgroundColor: "#f59e0b" }}
+              >
+                {isGenerating ? (
+                  <>
+                    <Sparkles className="h-4 w-4 mr-2 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="h-4 w-4 mr-2" />
+                    Generate Agent
+                  </>
+                )}
+              </Button>
             </div>
-          </div>
+          </>
+        ) : (
+          <>
+            {/* Generated Plan Card */}
+            <Card
+              className="mb-8 border-zinc-700"
+              style={{ backgroundColor: "#1a1a1a" }}
+            >
+              <CardHeader>
+                <div className="flex items-center gap-4">
+                  <div
+                    className="flex h-12 w-12 items-center justify-center rounded-xl"
+                    style={{ backgroundColor: "#f59e0b20" }}
+                  >
+                    <Bot className="h-6 w-6" style={{ color: "#f59e0b" }} />
+                  </div>
+                  <div className="flex-1">
+                    <CardTitle className="text-white text-lg">
+                      {planData?.name}
+                    </CardTitle>
+                    <p className="text-sm text-zinc-400">
+                      AI-powered agent for customer response automation
+                    </p>
+                  </div>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Trigger Type Selector */}
+                <div>
+                  <label className="text-sm font-medium text-zinc-300 mb-3 block">
+                    Trigger Type
+                  </label>
+                  <div className="flex gap-3">
+                    {triggerOptions.map((option) => {
+                      const Icon = option.icon;
+                      const isSelected = triggerType === option.value;
+                      return (
+                        <button
+                          key={option.value}
+                          onClick={() => setTriggerType(option.value)}
+                          className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition-all ${
+                            isSelected
+                              ? "border-amber-500 bg-amber-500/10 text-amber-400"
+                              : "border-zinc-700 bg-zinc-800/50 text-zinc-400 hover:border-zinc-600"
+                          }`}
+                        >
+                          <Icon className="h-4 w-4" />
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-          {/* Risk Mode */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-3">
-              Risk mode
-            </label>
-            <div className="grid sm:grid-cols-2 gap-3">
-              {[
-                {
-                  id: "safe",
-                  name: "Safe / Draft only",
-                  description: "Agent can only read and draft",
-                  color: "border-success",
-                },
-                {
-                  id: "internal",
-                  name: "Internal actions allowed",
-                  description: "Can post to Slack, create docs",
-                  color: "border-warning",
-                },
-                {
-                  id: "approval",
-                  name: "External with approval",
-                  description: "External actions need approval",
-                  color: "border-orange-500",
-                },
-                {
-                  id: "auto",
-                  name: "Fully autonomous",
-                  description: "Admin only. No approval needed.",
-                  color: "border-destructive",
-                },
-              ].map((mode) => (
-                <button
-                  key={mode.id}
-                  onClick={() => setRiskMode(mode.id)}
-                  className={`p-4 rounded-xl border-2 text-left transition-all ${
-                    riskMode === mode.id
-                      ? `${mode.color} bg-muted`
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <p className="font-medium text-foreground text-sm">
-                    {mode.name}
-                  </p>
-                  <p className="text-xs text-muted-foreground mt-1">
-                    {mode.description}
-                  </p>
-                </button>
-              ))}
+                {/* Steps */}
+                <div>
+                  <h3 className="text-sm font-medium text-zinc-300 mb-3">
+                    Steps
+                  </h3>
+                  <ol className="space-y-2">
+                    {steps.map((step, i) => (
+                      <li
+                        key={i}
+                        className="flex items-center gap-3 text-sm text-zinc-400"
+                      >
+                        <div
+                          className="flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium"
+                          style={{ backgroundColor: "#262626", color: "#a1a1aa" }}
+                        >
+                          {i + 1}
+                        </div>
+                        {step}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Visual Node Canvas */}
+            <Card
+              className="mb-8 border-zinc-700 overflow-hidden"
+              style={{ backgroundColor: "#1a1a1a" }}
+            >
+              <CardHeader className="border-b" style={{ borderColor: "#262626" }}>
+                <CardTitle className="text-white text-base">
+                  Agent Flow
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-6">
+                <div className="relative">
+                  {/* SVG Connections */}
+                  <svg
+                    className="absolute inset-0 w-full h-full pointer-events-none"
+                    style={{ zIndex: 0 }}
+                  >
+                    <defs>
+                      <marker
+                        id="arrowhead"
+                        markerWidth="10"
+                        markerHeight="7"
+                        refX="9"
+                        refY="3.5"
+                        orient="auto"
+                      >
+                        <polygon
+                          points="0 0, 10 3.5, 0 7"
+                          fill="#52525b"
+                        />
+                      </marker>
+                    </defs>
+                    {[0, 1, 2, 3, 4].map((i) => (
+                      <line
+                        key={i}
+                        x1={`${15 + i * 17}%`}
+                        y1="50%"
+                        x2={`${32 + i * 17}%`}
+                        y2="50%"
+                        stroke="#52525b"
+                        strokeWidth="2"
+                        markerEnd="url(#arrowhead)"
+                      />
+                    ))}
+                  </svg>
+
+                  {/* Nodes */}
+                  <div className="relative flex items-center justify-between">
+                    {nodes.map((node) => (
+                      <div
+                        key={node.id}
+                        className="flex flex-col items-center"
+                        style={{ zIndex: 1 }}
+                      >
+                        <div
+                          className="flex items-center justify-center w-24 h-12 rounded-lg border-2 bg-zinc-900"
+                          style={{
+                            borderColor: node.borderColor,
+                            backgroundColor: `${node.color}15`,
+                          }}
+                        >
+                          <span
+                            className="text-xs font-medium"
+                            style={{ color: node.color }}
+                          >
+                            {node.label}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+
+            {/* Bottom Sticky Bar */}
+            <div
+              className="fixed bottom-0 left-0 right-0 border-t px-6 py-4 flex items-center justify-between"
+              style={{
+                backgroundColor: "#141414",
+                borderColor: "#262626",
+              }}
+            >
+              <Button
+                variant="outline"
+                className="border-zinc-700 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+              >
+                <Play className="h-4 w-4 mr-2" />
+                Test
+              </Button>
+              <Button
+                className="text-black font-semibold"
+                style={{ backgroundColor: "#f59e0b" }}
+              >
+                Activate Agent
+              </Button>
             </div>
-          </div>
 
-          {/* Generate Button */}
-          <Button
-            onClick={handleGenerate}
-            className="w-full h-12"
-            disabled={!prompt || isGenerating}
-          >
-            {isGenerating ? (
-              <>
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                Generating agent...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4 mr-2" />
-                Generate agent
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
+            {/* Spacer for sticky bar */}
+            <div className="h-24" />
+          </>
+        )}
+      </div>
     </div>
   );
 }
