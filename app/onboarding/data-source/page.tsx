@@ -1,11 +1,10 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import {
   Brain,
   ArrowRight,
-  Upload,
   FileText,
   Mail,
   MessageSquare,
@@ -14,7 +13,6 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
 
 export const dynamic = "force-dynamic";
 
@@ -68,8 +66,6 @@ export default function DataSourcePage() {
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const supabase = createClient();
-
   useEffect(() => {
     // Get workspace ID from localStorage
     const storedWorkspaceId = localStorage.getItem("beevr_workspace_id");
@@ -83,7 +79,7 @@ export default function DataSourcePage() {
 
   const handleSourceClick = async (sourceId: string, sourceType: string) => {
     if (!workspaceId) return;
-    
+
     setConnecting(sourceId);
     setError(null);
 
@@ -103,20 +99,19 @@ export default function DataSourcePage() {
         return;
       }
 
-      // Create data source record in Supabase
-      const { error: insertError } = await supabase
-        .from("data_sources")
-        .insert({
+      // Create data source record via API
+      const response = await fetch("/api/sources", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           workspace_id: workspaceId,
           type: sourceType,
           name: sources.find((s) => s.id === sourceId)?.title || sourceType,
-          status: "pending",
-        });
+        }),
+      });
 
-      if (insertError) {
-        setError(insertError.message);
-        setConnecting(null);
-        return;
+      if (!response.ok) {
+        throw new Error("Failed to connect data source");
       }
 
       setSelectedSources((prev) => [...prev, sourceId]);
