@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useParams, useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Play,
@@ -63,7 +64,28 @@ interface WorkflowNode {
   config?: Record<string, unknown>;
 }
 
-interface ComposioNodeConfig {
+interface AgentResponse {
+  id: string;
+  name: string;
+  status: string;
+  config?: {
+    trigger?: { schedule?: string };
+    dataSources?: string[];
+    steps?: string[];
+    prompt?: string;
+  };
+  nodes?: Array<{
+    id: string;
+    type: WorkflowNode["type"];
+    name?: string;
+    description?: string;
+    status?: WorkflowNode["status"];
+    risk?: WorkflowNode["risk"];
+    config?: Record<string, unknown>;
+  }>;
+}
+
+interface ComposioNodeConfig extends Record<string, unknown> {
   toolName?: string;
   connectionId?: string;
   parameters?: Record<string, unknown>;
@@ -76,7 +98,7 @@ const initialNodes: WorkflowNode[] = [
     type: "trigger",
     name: "Schedule Trigger",
     description: "Every weekday at 9 AM",
-    status: "success",
+    status: "idle",
     risk: "green",
   },
   {
@@ -84,7 +106,7 @@ const initialNodes: WorkflowNode[] = [
     type: "query",
     name: "Search Gmail",
     description: "Find support emails from last 24h",
-    status: "success",
+    status: "idle",
     risk: "green",
   },
   {
@@ -92,7 +114,7 @@ const initialNodes: WorkflowNode[] = [
     type: "reasoning",
     name: "Detect Complaints",
     description: "Classify emails as complaints",
-    status: "success",
+    status: "idle",
     risk: "blue",
   },
   {
@@ -100,7 +122,7 @@ const initialNodes: WorkflowNode[] = [
     type: "condition",
     name: "Check Urgency",
     description: "If urgency = high",
-    status: "success",
+    status: "idle",
     risk: "green",
   },
   {
@@ -108,7 +130,7 @@ const initialNodes: WorkflowNode[] = [
     type: "reasoning",
     name: "Group by Theme",
     description: "Cluster complaints by topic",
-    status: "running",
+    status: "idle",
     risk: "blue",
   },
   {
@@ -174,28 +196,131 @@ const getStatusIcon = (status: string) => {
   }
 };
 
+const getAgentStatusBadge = (status: string) => {
+  switch (status) {
+    case "active":
+      return (
+        <Badge variant="outline" className="bg-success/20 text-success border-success/50">
+          Active
+        </Badge>
+      );
+    case "paused":
+      return (
+        <Badge variant="outline" className="bg-warning/20 text-warning border-warning/50">
+          Paused
+        </Badge>
+      );
+    case "draft":
+      return <Badge variant="outline">Draft</Badge>;
+    default:
+      return <Badge variant="outline">{status || "Unknown"}</Badge>;
+  }
+};
+
+const isWorkflowNodeType = (type: string): type is WorkflowNode["type"] =>
+  ["trigger", "query", "reasoning", "condition", "action", "approval", "end", "composio"].includes(type);
+
+const isWorkflowNodeStatus = (status: string): status is WorkflowNode["status"] =>
+  ["idle", "running", "success", "error", "skipped"].includes(status);
+
+const isWorkflowNodeRisk = (risk: string): risk is WorkflowNode["risk"] =>
+  ["green", "blue", "yellow", "orange", "red"].includes(risk);
+
 export default function AgentCanvasPage() {
+  const params = useParams<{ id: string }>();
+  const router = useRouter();
+  const agentId = params.id;
   const [nodes, setNodes] = useState<WorkflowNode[]>(initialNodes);
   const [selectedNode, setSelectedNode] = useState<WorkflowNode | null>(null);
   const [isRunning, setIsRunning] = useState(false);
+  const [isActivating, setIsActivating] = useState(false);
+  const [agentName, setAgentName] = useState("Agent canvas");
+  const [agentStatus, setAgentStatus] = useState("draft");
   const [showPromptEditor, setShowPromptEditor] = useState(false);
   const [prompt, setPrompt] = useState("Only include enterprise customers.");
   const [showComposioPicker, setShowComposioPicker] = useState(false);
-  const [pendingComposioNode, setPendingComposioNode] = useState<{ id: string; type: string } | null>(null);
+  const [testLogs, setTestLogs] = useState<string[]>([
+    "Ready to run a dry test.",
+  ]);
+
+  useEffect(() => {
+    const loadAgent = async () => {
+      try {
+        const response = await fetch(`/api/agents/${agentId}`);
+
+        if (response.status === 401) {
+          router.push("/login");
+          return;
+        }
+
+        if (!response.ok) return;
+
+        const agent: AgentResponse = await response.json();
+        setAgentName(agent.name || "Agent canvas");
+        setAgentStatus(agent.status || "draft");
+        setPrompt(agent.config?.prompt || "Only include enterprise customers.");
+
+        if (agent.nodes?.length) {
+          setNodes(
+            agent.nodes.map((node) => ({
+              id: node.id,
+              type: isWorkflowNodeType(node.type) ? node.type : "action",
+              name: node.name || node.type,
+              description: node.description || "Configured workflow node",
+              status: node.status && isWorkflowNodeStatus(node.status) ? node.status : "idle",
+              risk: node.risk && isWorkflowNodeRisk(node.risk) ? node.risk : "green",
+              config: node.config,
+            }))
+          );
+        }
+      } catch (error) {
+        console.error("Failed to load agent:", error);
+      }
+    };
+
+    loadAgent();
+  }, [agentId, router]);
 
   const handleRunTest = async () => {
     setIsRunning(true);
-    // Simulate running through nodes
+    setTestLogs(["Started dry test."]);
+    setNodes((prev) => prev.map((node) => ({ ...node, status: "idle" })));
+
     for (let i = 0; i < nodes.length; i++) {
+      setNodes((prev) =>
+        prev.map((n, idx) => ({
+          ...n,
+          status: idx < i ? "success" : idx === i ? "running" : "idle",
+        }))
+      );
+      setTestLogs((prev) => [...prev, `Running ${nodes[i].name}`]);
       await new Promise((resolve) => setTimeout(resolve, 800));
       setNodes((prev) =>
         prev.map((n, idx) => ({
           ...n,
-          status: idx < i + 1 ? "success" : idx === i + 1 ? "running" : "idle",
+          status: idx <= i ? "success" : "idle",
         }))
       );
     }
+    setTestLogs((prev) => [...prev, "Completed dry test."]);
     setIsRunning(false);
+  };
+
+  const handleActivate = async () => {
+    setIsActivating(true);
+    try {
+      const response = await fetch(`/api/agents/${agentId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "active" }),
+      });
+
+      if (response.ok) {
+        setAgentStatus("active");
+      }
+    } finally {
+      setIsActivating(false);
+    }
   };
 
   const handleApplyPromptChange = () => {
@@ -238,7 +363,6 @@ export default function AgentCanvasPage() {
   };
 
   const handleAddComposioNode = (item: string) => {
-    setPendingComposioNode({ id: Date.now().toString(), type: item });
     setShowComposioPicker(true);
   };
 
@@ -247,18 +371,16 @@ export default function AgentCanvasPage() {
       {/* Top Bar */}
       <header className="flex items-center justify-between px-4 h-14 border-b border-border bg-card">
         <div className="flex items-center gap-4">
-          <Link href="/dashboard/agents">
+          <Link href={`/dashboard/agents/${agentId}`}>
             <Button variant="ghost" size="icon">
               <ArrowLeft className="h-4 w-4" />
             </Button>
           </Link>
           <div className="flex items-center gap-3">
             <h1 className="font-semibold text-foreground">
-              Customer Complaint Watchdog
+              {agentName}
             </h1>
-            <Badge variant="outline" className="bg-success/20 text-success border-success/50">
-              Active
-            </Badge>
+            {getAgentStatusBadge(agentStatus)}
             <Select defaultValue="v3">
               <SelectTrigger className="w-24 h-8">
                 <SelectValue />
@@ -289,9 +411,13 @@ export default function AgentCanvasPage() {
             <Save className="h-4 w-4 mr-1" />
             Save
           </Button>
-          <Button size="sm">
-            <Zap className="h-4 w-4 mr-1" />
-            Activate
+          <Button size="sm" onClick={handleActivate} disabled={agentStatus === "active" || isActivating}>
+            {isActivating ? (
+              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+            ) : (
+              <Zap className="h-4 w-4 mr-1" />
+            )}
+            {agentStatus === "active" ? "Active" : "Activate"}
           </Button>
         </div>
       </header>
@@ -607,32 +733,16 @@ export default function AgentCanvasPage() {
 
           <TabsContent value="logs" className="flex-1 overflow-auto p-4 m-0">
             <div className="space-y-2 font-mono text-xs">
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <span className="text-primary">9:00:00 AM</span>
-                <span>Started test run</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <span className="text-primary">9:00:01 AM</span>
-                <span>Retrieved 43 Gmail threads</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <span className="text-primary">9:00:02 AM</span>
-                <span>Found 8 complaints</span>
-              </div>
-              <div className="flex items-center gap-2 text-muted-foreground">
-                <span className="text-primary">9:00:03 AM</span>
-                <span>Grouped into 3 themes</span>
-              </div>
-              <div className="flex items-center gap-2 text-success">
-                <span className="text-primary">9:00:04 AM</span>
-                <CheckCircle2 className="h-3 w-3" />
-                <span>Simulated Slack summary</span>
-              </div>
-              <div className="flex items-center gap-2 text-success">
-                <span className="text-primary">9:00:04 AM</span>
-                <CheckCircle2 className="h-3 w-3" />
-                <span>Completed dry run</span>
-              </div>
+              {testLogs.map((log, index) => (
+                <div
+                  key={`${log}-${index}`}
+                  className={index === testLogs.length - 1 && log.startsWith("Completed") ? "flex items-center gap-2 text-success" : "flex items-center gap-2 text-muted-foreground"}
+                >
+                  <span className="text-primary">{new Date().toLocaleTimeString()}</span>
+                  {log.startsWith("Completed") && <CheckCircle2 className="h-3 w-3" />}
+                  <span>{log}</span>
+                </div>
+              ))}
             </div>
           </TabsContent>
 

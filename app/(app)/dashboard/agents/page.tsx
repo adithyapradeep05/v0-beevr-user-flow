@@ -7,7 +7,6 @@ import {
   Bot,
   Plus,
   Search,
-  Filter,
   MoreHorizontal,
   Play,
   Pause,
@@ -19,9 +18,6 @@ import {
   AlertCircle,
   XCircle,
   Zap,
-  Calendar,
-  Mail,
-  MessageSquare,
   FileText,
   Eye,
   LayoutGrid,
@@ -47,7 +43,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { createClient } from "@/lib/supabase/client";
 
 interface Agent {
   id: string;
@@ -126,7 +121,6 @@ export default function AgentsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const router = useRouter();
-  const supabase = createClient();
 
   useEffect(() => {
     fetchAgents();
@@ -166,7 +160,11 @@ export default function AgentsPage() {
 
   const handleRunAgent = async (agentId: string) => {
     try {
-      const response = await fetch(`/api/agents/${agentId}/run`, { method: "POST" });
+      const response = await fetch(`/api/agents/${agentId}/run`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: {}, context: {} }),
+      });
       if (response.ok) {
         const data = await response.json();
         alert(`Agent run started! Run ID: ${data.run_id}`);
@@ -174,6 +172,18 @@ export default function AgentsPage() {
     } catch (err) {
       console.error("Failed to run agent:", err);
     }
+  };
+
+  const handleOpenAgent = (agent: Agent) => {
+    router.push(getAgentHref(agent));
+  };
+
+  const handleOpenCanvas = (agentId: string) => {
+    router.push(`/dashboard/agents/${agentId}/canvas`);
+  };
+
+  const handleOpenLogs = (agentId: string) => {
+    router.push(`/dashboard/agents/${agentId}?tab=logs`);
   };
 
   const filteredAgents = agents.filter((agent) => {
@@ -273,13 +283,29 @@ export default function AgentsPage() {
           ) : viewMode === "grid" ? (
             <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
               {filteredAgents.map((agent) => (
-                <AgentCard key={agent.id} agent={agent} />
+                <AgentCard
+                  key={agent.id}
+                  agent={agent}
+                  onOpenAgent={handleOpenAgent}
+                  onOpenCanvas={handleOpenCanvas}
+                  onOpenLogs={handleOpenLogs}
+                  onRunAgent={handleRunAgent}
+                  onDeleteAgent={handleDeleteAgent}
+                />
               ))}
             </div>
           ) : (
             <div className="space-y-3">
               {filteredAgents.map((agent) => (
-                <AgentListItem key={agent.id} agent={agent} />
+                <AgentListItem
+                  key={agent.id}
+                  agent={agent}
+                  onOpenAgent={handleOpenAgent}
+                  onOpenCanvas={handleOpenCanvas}
+                  onOpenLogs={handleOpenLogs}
+                  onRunAgent={handleRunAgent}
+                  onDeleteAgent={handleDeleteAgent}
+                />
               ))}
             </div>
           )}
@@ -290,7 +316,15 @@ export default function AgentsPage() {
             {filteredAgents
               .filter((a) => a.status === "active")
               .map((agent) => (
-                <AgentCard key={agent.id} agent={agent} />
+                <AgentCard
+                  key={agent.id}
+                  agent={agent}
+                  onOpenAgent={handleOpenAgent}
+                  onOpenCanvas={handleOpenCanvas}
+                  onOpenLogs={handleOpenLogs}
+                  onRunAgent={handleRunAgent}
+                  onDeleteAgent={handleDeleteAgent}
+                />
               ))}
           </div>
         </TabsContent>
@@ -300,7 +334,15 @@ export default function AgentsPage() {
             {filteredAgents
               .filter((a) => a.status === "draft")
               .map((agent) => (
-                <AgentCard key={agent.id} agent={agent} />
+                <AgentCard
+                  key={agent.id}
+                  agent={agent}
+                  onOpenAgent={handleOpenAgent}
+                  onOpenCanvas={handleOpenCanvas}
+                  onOpenLogs={handleOpenLogs}
+                  onRunAgent={handleRunAgent}
+                  onDeleteAgent={handleDeleteAgent}
+                />
               ))}
           </div>
         </TabsContent>
@@ -310,7 +352,15 @@ export default function AgentsPage() {
             {filteredAgents
               .filter((a) => a.status === "paused")
               .map((agent) => (
-                <AgentCard key={agent.id} agent={agent} />
+                <AgentCard
+                  key={agent.id}
+                  agent={agent}
+                  onOpenAgent={handleOpenAgent}
+                  onOpenCanvas={handleOpenCanvas}
+                  onOpenLogs={handleOpenLogs}
+                  onRunAgent={handleRunAgent}
+                  onDeleteAgent={handleDeleteAgent}
+                />
               ))}
           </div>
         </TabsContent>
@@ -319,10 +369,41 @@ export default function AgentsPage() {
   );
 }
 
-function AgentCard({ agent }: { agent: Agent }) {
+interface AgentItemActions {
+  onOpenAgent: (agent: Agent) => void;
+  onOpenCanvas: (agentId: string) => void;
+  onOpenLogs: (agentId: string) => void;
+  onRunAgent: (agentId: string) => void;
+  onDeleteAgent: (agentId: string) => void;
+}
+
+function getAgentHref(agent: Agent) {
+  return agent.status === "draft"
+    ? `/dashboard/agents/${agent.id}/canvas`
+    : `/dashboard/agents/${agent.id}`;
+}
+
+function AgentCard({
+  agent,
+  onOpenAgent,
+  onOpenCanvas,
+  onOpenLogs,
+  onRunAgent,
+  onDeleteAgent,
+}: { agent: Agent } & AgentItemActions) {
   return (
-    <Link href={`/dashboard/agents/${agent.id}`}>
-      <Card className="h-full hover:shadow-lg transition-shadow cursor-pointer group">
+      <Card
+        className="h-full hover:shadow-lg transition-shadow cursor-pointer group"
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpenAgent(agent)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpenAgent(agent);
+          }
+        }}
+      >
         <CardContent className="p-5">
           <div className="flex items-start justify-between mb-3">
             <div className="flex items-center gap-3">
@@ -344,26 +425,58 @@ function AgentCard({ agent }: { agent: Agent }) {
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                  onClick={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => handleRunAgent(agent.id)}>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onRunAgent(agent.id);
+                  }}
+                >
                   <Play className="h-4 w-4 mr-2" />
                   Run now
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpenLogs(agent.id);
+                  }}
+                >
                   <Eye className="h-4 w-4 mr-2" />
                   View logs
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpenCanvas(agent.id);
+                  }}
+                >
+                  <Settings className="h-4 w-4 mr-2" />
+                  Edit canvas
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <Copy className="h-4 w-4 mr-2" />
                   Duplicate
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteAgent(agent.id)}>
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onDeleteAgent(agent.id);
+                  }}
+                >
                   <Trash2 className="h-4 w-4 mr-2" />
                   Delete
                 </DropdownMenuItem>
@@ -393,14 +506,30 @@ function AgentCard({ agent }: { agent: Agent }) {
           </div>
         </CardContent>
       </Card>
-    </Link>
   );
 }
 
-function AgentListItem({ agent }: { agent: Agent }) {
+function AgentListItem({
+  agent,
+  onOpenAgent,
+  onOpenCanvas,
+  onOpenLogs,
+  onRunAgent,
+  onDeleteAgent,
+}: { agent: Agent } & AgentItemActions) {
   return (
-    <Link href={`/dashboard/agents/${agent.id}`}>
-      <Card className="hover:shadow-md transition-shadow cursor-pointer group">
+      <Card
+        className="hover:shadow-md transition-shadow cursor-pointer group"
+        role="button"
+        tabIndex={0}
+        onClick={() => onOpenAgent(agent)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onOpenAgent(agent);
+          }
+        }}
+      >
         <CardContent className="p-4">
           <div className="flex items-center gap-4">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary shrink-0">
@@ -435,26 +564,58 @@ function AgentListItem({ agent }: { agent: Agent }) {
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8"
-                  onClick={(e) => e.preventDefault()}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }}
                 >
                   <MoreHorizontal className="h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
-                <DropdownMenuItem onClick={() => handleRunAgent(agent.id)}>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onRunAgent(agent.id);
+                  }}
+                >
                   <Play className="h-4 w-4 mr-2" />
                   Run now
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpenLogs(agent.id);
+                  }}
+                >
                   <Eye className="h-4 w-4 mr-2" />
                   View logs
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onOpenCanvas(agent.id);
+                  }}
+                >
+                  <Settings className="h-4 w-4 mr-2" />
+                  Edit canvas
                 </DropdownMenuItem>
                 <DropdownMenuItem>
                   <Copy className="h-4 w-4 mr-2" />
                   Duplicate
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="text-destructive" onClick={() => handleDeleteAgent(agent.id)}>
+                <DropdownMenuItem
+                  className="text-destructive"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    onDeleteAgent(agent.id);
+                  }}
+                >
                   <Trash2 className="h-4 w-4 mr-2" />
                   Delete
                 </DropdownMenuItem>
@@ -463,6 +624,5 @@ function AgentListItem({ agent }: { agent: Agent }) {
           </div>
         </CardContent>
       </Card>
-    </Link>
   );
 }

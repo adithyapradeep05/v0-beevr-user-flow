@@ -1,6 +1,26 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
-import { uploadFile, processDocument } from "@/lib/docs/processing";
+import { processDocument } from "@/lib/docs/processing";
+
+async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const text = await request.text();
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return {};
+  }
+}
+
+function isMissingSchemaError(error: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    text.includes("does not exist") ||
+    text.includes("schema cache")
+  );
+}
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -61,6 +81,13 @@ export async function GET(request: Request) {
   );
 
   if (error) {
+    if (isMissingSchemaError(error)) {
+      return NextResponse.json({
+        docs: [],
+        pagination: { page, limit, total: 0, pages: 0 },
+        warning: "Documents are not available because the docs table is missing.",
+      });
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -96,7 +123,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No workspace found" }, { status: 400 });
   }
 
-  const body = await request.json();
+  const body = await readJsonBody(request);
   const { name, type, size, storage_path, content, metadata, collection_id } = body;
 
   // Create document record
@@ -106,9 +133,12 @@ export async function POST(request: Request) {
       workspace_id: profile.current_workspace_id,
       user_id: user.id,
       name,
+      title: name,
       type,
+      file_type: type,
       size,
       storage_path,
+      content,
       metadata,
       collection_id,
       status: "pending",
@@ -117,12 +147,21 @@ export async function POST(request: Request) {
     .single();
 
   if (docError) {
+    if (isMissingSchemaError(docError)) {
+      return NextResponse.json(
+        {
+          error: "Documents are not available because the docs table is missing.",
+          code: "docs_schema_missing",
+        },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: docError.message }, { status: 500 });
   }
 
   // Process document in background
-  if (content) {
-    await processDocument(doc.id, content, type);
+  if (typeof content === "string" && content.length > 0) {
+    await processDocument(doc.id, content, typeof type === "string" ? type : "unknown");
   }
 
   return NextResponse.json(doc, { status: 201 });

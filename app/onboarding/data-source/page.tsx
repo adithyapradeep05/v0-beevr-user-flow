@@ -6,24 +6,26 @@ import {
   Brain,
   ArrowRight,
   FileText,
-  Mail,
   MessageSquare,
   Sparkles,
   Check,
-  Loader2,
+  HardDrive,
+  Upload,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 export const dynamic = "force-dynamic";
 
+type SourceType = "google" | "slack" | "notion" | "upload" | "demo";
+
 const sources = [
   {
-    id: "drive",
-    type: "drive" as const,
-    icon: FileText,
-    title: "Connect Google Drive",
-    description: "Import folders and docs",
-    action: "Connect Drive",
+    id: "google",
+    type: "google" as const,
+    icon: HardDrive,
+    title: "Google Drive & Gmail",
+    description: "Sync Drive files and Gmail messages later",
+    action: "Choose Google",
   },
   {
     id: "slack",
@@ -31,15 +33,7 @@ const sources = [
     icon: MessageSquare,
     title: "Connect Slack",
     description: "Search channels and threads",
-    action: "Connect Slack",
-  },
-  {
-    id: "gmail",
-    type: "gmail" as const,
-    icon: Mail,
-    title: "Connect Gmail",
-    description: "Index selected labels or inboxes",
-    action: "Connect Gmail",
+    action: "Choose Slack",
   },
   {
     id: "notion",
@@ -47,7 +41,15 @@ const sources = [
     icon: FileText,
     title: "Connect Notion",
     description: "Import pages and databases",
-    action: "Connect Notion",
+    action: "Choose Notion",
+  },
+  {
+    id: "upload",
+    type: "upload" as const,
+    icon: Upload,
+    title: "Upload documents",
+    description: "Start with PDFs, docs, and text files",
+    action: "Choose Upload",
   },
   {
     id: "demo",
@@ -62,7 +64,6 @@ const sources = [
 export default function DataSourcePage() {
   const router = useRouter();
   const [selectedSources, setSelectedSources] = useState<string[]>([]);
-  const [connecting, setConnecting] = useState<string | null>(null);
   const [workspaceId, setWorkspaceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -77,56 +78,33 @@ export default function DataSourcePage() {
     }
   }, [router]);
 
-  const handleSourceClick = async (sourceId: string, sourceType: string) => {
+  const handleSourceClick = (sourceId: string, sourceType: SourceType) => {
     if (!workspaceId) return;
 
-    setConnecting(sourceId);
     setError(null);
 
-    try {
-      if (sourceType === "demo") {
-        // For demo, just mark as selected without creating a data source
-        setSelectedSources((prev) => [...prev, sourceId]);
-        setConnecting(null);
-        return;
-      }
-
-      // Check if source is already selected (toggle off)
-      if (selectedSources.includes(sourceId)) {
-        // Remove from selected sources (would also delete from DB in real app)
-        setSelectedSources((prev) => prev.filter((id) => id !== sourceId));
-        setConnecting(null);
-        return;
-      }
-
-      // Create data source record via API
-      const response = await fetch("/api/sources", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          workspace_id: workspaceId,
-          type: sourceType,
-          name: sources.find((s) => s.id === sourceId)?.title || sourceType,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error("Failed to connect data source");
-      }
-
-      setSelectedSources((prev) => [...prev, sourceId]);
-    } catch (err) {
-      setError("Failed to connect data source. Please try again.");
-    } finally {
-      setConnecting(null);
+    if (selectedSources.includes(sourceId)) {
+      setSelectedSources((prev) => prev.filter((id) => id !== sourceId));
+      return;
     }
+
+    setSelectedSources((prev) =>
+      sourceType === "demo"
+        ? [sourceId]
+        : [...prev.filter((id) => id !== "demo"), sourceId]
+    );
   };
 
   const handleContinue = () => {
+    localStorage.setItem(
+      "beevr_onboarding_sources",
+      JSON.stringify(selectedSources)
+    );
     router.push("/onboarding/invite");
   };
 
   const handleSkip = () => {
+    localStorage.removeItem("beevr_onboarding_sources");
     router.push("/onboarding/invite");
   };
 
@@ -152,7 +130,7 @@ export default function DataSourcePage() {
             How do you want to start?
           </h1>
           <p className="text-muted-foreground mt-1">
-            Connect your first data source to power your company brain
+            Choose how you want to power your company brain
           </p>
         </div>
 
@@ -166,8 +144,6 @@ export default function DataSourcePage() {
         <div className="space-y-4 mb-8">
           {sources.map((source) => {
             const isSelected = selectedSources.includes(source.id);
-            const isConnecting = connecting === source.id;
-
             return (
               <div
                 key={source.id}
@@ -202,18 +178,8 @@ export default function DataSourcePage() {
                   <Button
                     variant={isSelected ? "secondary" : "outline"}
                     onClick={() => handleSourceClick(source.id, source.type)}
-                    disabled={isConnecting}
                   >
-                    {isConnecting ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Connecting...
-                      </>
-                    ) : isSelected ? (
-                      "Connected"
-                    ) : (
-                      source.action
-                    )}
+                    {isSelected ? "Selected" : source.action}
                   </Button>
                 </div>
               </div>

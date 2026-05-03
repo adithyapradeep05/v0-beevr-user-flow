@@ -53,6 +53,32 @@ export interface SearchResult {
   similarity: number;
 }
 
+function isMissingSchemaError(error: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "42883" ||
+    error.code === "PGRST202" ||
+    error.code === "PGRST205" ||
+    text.includes("does not exist") ||
+    text.includes("could not find the function") ||
+    text.includes("schema cache")
+  );
+}
+
+function normalizeSearchResult(row: Record<string, unknown>): SearchResult {
+  return {
+    id: String(row.id),
+    workspace_id: String(row.workspace_id),
+    title: String(row.title ?? row.name ?? "Untitled document"),
+    content: String(row.content ?? ""),
+    file_type: String(row.file_type ?? row.type ?? "unknown"),
+    metadata: (row.metadata as Record<string, unknown> | null) ?? null,
+    similarity: typeof row.similarity === "number" ? row.similarity : 0,
+  };
+}
+
 /**
  * Generates an embedding for a given text using OpenAI's embedding model.
  */
@@ -132,7 +158,8 @@ export function chunkText(
 
     // Move start index with overlap
     startIndex = endIndex - chunkOverlap;
-    if (startIndex <= chunks[chunks.length - 1]?.startIndex ?? 0) {
+    const previousStartIndex = chunks[chunks.length - 1]?.startIndex ?? -1;
+    if (startIndex <= previousStartIndex) {
       startIndex = endIndex;
     }
   }
@@ -158,7 +185,7 @@ function findBreakPoint(text: string, start: number, end: number): number {
   // If no good break point found, try word boundaries
   if (latestBreak === start) {
     const spaceIndex = text.lastIndexOf(" ", end - 1);
-    if (spaceIndex > start + chunkSize * 0.5) {
+    if (spaceIndex > start + (end - start) * 0.5) {
       latestBreak = spaceIndex + 1;
     }
   }
@@ -381,26 +408,38 @@ export async function* streamRAGQuery(
 ): AsyncGenerator<StreamChunk> {
   const supabase = await createClient();
 
-  // First, embed the user's query for vector search
-  const queryEmbedding = await generateEmbedding(message);
+  let results: SearchResult[] = [];
 
-  // Search Supabase for relevant documents using vector similarity
-  const { data: searchResults } = await supabase.rpc("match_documents", {
-    query_embedding: queryEmbedding,
-    match_workspace_id: workspaceId,
-    match_threshold: 0.5,
-    match_count: 10,
-  });
+  try {
+    // First, embed the user's query for vector search
+    const queryEmbedding = await generateEmbedding(message);
 
-  const results: SearchResult[] = (searchResults || []).map((r: any) => ({
-    id: r.id,
-    workspace_id: r.workspace_id,
-    title: r.title,
-    content: r.content,
-    file_type: r.file_type,
-    metadata: r.metadata,
-    similarity: r.similarity,
-  }));
+    // Search Supabase for relevant documents using vector similarity.
+    const { data: searchResults, error: searchError } = await supabase.rpc("match_documents", {
+      query_embedding: queryEmbedding,
+      match_workspace_id: workspaceId,
+      match_limit: 10,
+      match_threshold: 0.5,
+    });
+
+    if (searchError) {
+      if (isMissingSchemaError(searchError)) {
+        console.warn("RAG search unavailable; missing match_documents RPC or docs schema:", searchError.message);
+      } else {
+        throw new Error(searchError.message);
+      }
+    } else {
+      results = ((searchResults || []) as Record<string, unknown>[]).map(normalizeSearchResult);
+    }
+  } catch (error) {
+    console.error("RAG search error:", error);
+    yield {
+      type: "text",
+      content: "I couldn't search the knowledge base right now. Please try again once indexing is available.",
+    };
+    yield { type: "done", content: "" };
+    return;
+  }
 
   // If no docs found, yield a message and stop
   if (results.length === 0) {
@@ -408,6 +447,7 @@ export async function* streamRAGQuery(
       type: "text",
       content: "I couldn't find any relevant documents in your workspace to answer this question. Try uploading some documents first!",
     };
+    yield { type: "done", content: "" };
     return;
   }
 
@@ -457,6 +497,7 @@ ${contextString}`;
   for (const result of results.slice(0, 3)) {
     yield {
       type: "source",
+      content: "",
       source: {
         id: result.id,
         type: result.file_type,

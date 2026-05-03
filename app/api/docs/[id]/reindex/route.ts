@@ -1,6 +1,17 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
+function isMissingSchemaError(error: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    text.includes("does not exist") ||
+    text.includes("schema cache")
+  );
+}
+
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -23,6 +34,13 @@ export async function POST(
     .eq("user_id", user.id)
     .single();
 
+  if (isMissingSchemaError(docError)) {
+    return NextResponse.json(
+      { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+      { status: 503 }
+    );
+  }
+
   if (docError || !doc) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
   }
@@ -34,7 +52,10 @@ export async function POST(
     .eq("id", id);
 
   // Delete existing chunks
-  await supabase.from("doc_chunks").delete().eq("doc_id", id);
+  const { error: chunkDeleteError } = await supabase.from("doc_chunks").delete().eq("doc_id", id);
+  if (isMissingSchemaError(chunkDeleteError)) {
+    console.warn("Skipping chunk deletion because doc_chunks is missing:", chunkDeleteError?.message);
+  }
 
   // Re-process document
   const { processDocument } = await import("@/lib/docs/processing");

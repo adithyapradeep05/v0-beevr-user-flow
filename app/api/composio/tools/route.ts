@@ -241,12 +241,7 @@ const toolsByCategory = composioTools.reduce(
     if (!acc[tool.category]) {
       acc[tool.category] = [];
     }
-    acc[tool.category].push({
-      name: tool.name,
-      slug: tool.slug,
-      description: tool.description,
-      parameters: tool.parameters,
-    });
+    acc[tool.category].push(tool);
     return acc;
   },
   {} as Record<string, typeof composioTools>
