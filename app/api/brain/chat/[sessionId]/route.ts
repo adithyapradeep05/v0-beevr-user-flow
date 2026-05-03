@@ -1,6 +1,17 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 
+function isMissingSchemaError(error: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    text.includes("does not exist") ||
+    text.includes("schema cache")
+  );
+}
+
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ sessionId: string }> }
@@ -16,11 +27,18 @@ export async function GET(
     const { sessionId } = await params;
 
     // Get the session and verify access
-    const { data: session } = await supabase
+    const { data: session, error: sessionError } = await supabase
       .from("brain_chat_sessions")
       .select("workspace_id")
       .eq("id", sessionId)
       .single();
+
+    if (isMissingSchemaError(sessionError)) {
+      return NextResponse.json({
+        messages: [],
+        warning: "Chat messages are not available because the brain chat tables are missing.",
+      });
+    }
 
     if (!session) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
@@ -52,6 +70,12 @@ export async function GET(
 
     if (error) {
       console.error("Messages fetch error:", error);
+      if (isMissingSchemaError(error)) {
+        return NextResponse.json({
+          messages: [],
+          warning: "Chat messages are not available because the brain chat tables are missing.",
+        });
+      }
       return NextResponse.json({ error: "Failed to fetch messages" }, { status: 500 });
     }
 
@@ -77,11 +101,18 @@ export async function DELETE(
     const { sessionId } = await params;
 
     // Get the session and verify ownership
-    const { data: session } = await supabase
+    const { data: session, error: sessionError } = await supabase
       .from("brain_chat_sessions")
       .select("workspace_id, user_id")
       .eq("id", sessionId)
       .single();
+
+    if (isMissingSchemaError(sessionError)) {
+      return NextResponse.json({
+        success: true,
+        warning: "Chat sessions are not available because the brain chat tables are missing.",
+      });
+    }
 
     if (!session) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });

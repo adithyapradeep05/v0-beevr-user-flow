@@ -1,6 +1,26 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
+async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const text = await request.text();
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return {};
+  }
+}
+
+function isMissingSchemaError(error: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    text.includes("does not exist") ||
+    text.includes("schema cache")
+  );
+}
+
 export async function GET(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -20,6 +40,12 @@ export async function GET(
     .single();
 
   if (error) {
+    if (isMissingSchemaError(error)) {
+      return NextResponse.json(
+        { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -54,11 +80,18 @@ export async function PUT(
   }
 
   // Verify document exists and access
-  const { data: existingDoc } = await supabase
+  const { data: existingDoc, error: existingError } = await supabase
     .from("docs")
     .select("workspace_id")
     .eq("id", id)
     .single();
+
+  if (isMissingSchemaError(existingError)) {
+    return NextResponse.json(
+      { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+      { status: 503 }
+    );
+  }
 
   if (!existingDoc) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
@@ -75,7 +108,7 @@ export async function PUT(
     return NextResponse.json({ error: "Access denied" }, { status: 403 });
   }
 
-  const body = await request.json();
+  const body = await readJsonBody(request);
   const { title, content, metadata } = body;
 
   const { data: doc, error } = await supabase
@@ -91,6 +124,12 @@ export async function PUT(
     .single();
 
   if (error) {
+    if (isMissingSchemaError(error)) {
+      return NextResponse.json(
+        { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -103,7 +142,7 @@ export async function PATCH(
 ) {
   const supabase = await createClient();
   const { id } = await params;
-  const body = await request.json();
+  const body = await readJsonBody(request);
 
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) {
@@ -111,11 +150,18 @@ export async function PATCH(
   }
 
   // Verify document exists and access
-  const { data: existingDoc } = await supabase
+  const { data: existingDoc, error: existingError } = await supabase
     .from("docs")
     .select("workspace_id")
     .eq("id", id)
     .single();
+
+  if (isMissingSchemaError(existingError)) {
+    return NextResponse.json(
+      { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+      { status: 503 }
+    );
+  }
 
   if (!existingDoc) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
@@ -147,6 +193,12 @@ export async function PATCH(
     .single();
 
   if (error) {
+    if (isMissingSchemaError(error)) {
+      return NextResponse.json(
+        { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -166,11 +218,18 @@ export async function DELETE(
   }
 
   // Verify document exists and access
-  const { data: existingDoc } = await supabase
+  const { data: existingDoc, error: existingError } = await supabase
     .from("docs")
     .select("workspace_id")
     .eq("id", id)
     .single();
+
+  if (isMissingSchemaError(existingError)) {
+    return NextResponse.json(
+      { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+      { status: 503 }
+    );
+  }
 
   if (!existingDoc) {
     return NextResponse.json({ error: "Document not found" }, { status: 404 });
@@ -193,6 +252,12 @@ export async function DELETE(
     .eq("id", id);
 
   if (error) {
+    if (isMissingSchemaError(error)) {
+      return NextResponse.json(
+        { error: "Documents are not available because the docs table is missing.", code: "docs_schema_missing" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 

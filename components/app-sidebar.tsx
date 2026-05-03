@@ -26,6 +26,7 @@ import {
   Upload,
   Link2,
   LogOut,
+  KeyRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,6 +59,12 @@ const navigation = [
   { name: "Approvals", href: "/dashboard/approvals", icon: CheckSquare },
   { name: "Activity", href: "/dashboard/activity", icon: Activity },
   { name: "Audit Logs", href: "/dashboard/audit", icon: FileSearch },
+  {
+    name: "Access Keys",
+    href: "/dashboard/settings",
+    icon: KeyRound,
+    activeHref: "/dashboard/access-keys",
+  },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
@@ -77,6 +84,11 @@ export function AppSidebar({
     await supabase.auth.signOut();
     router.push("/");
     router.refresh();
+  };
+
+  const navigateTo = (href: string) => {
+    setSidebarOpen(false);
+    router.push(href);
   };
 
   const getInitials = () => {
@@ -132,16 +144,22 @@ export function AppSidebar({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => navigateTo("/dashboard/settings")}
+                >
                   <Settings className="h-4 w-4 mr-2" />
                   Workspace settings
                 </DropdownMenuItem>
-                <DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => navigateTo("/dashboard/invite")}
+                >
                   <UserPlus className="h-4 w-4 mr-2" />
                   Invite teammates
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => navigateTo("/onboarding/workspace")}
+                >
                   <Plus className="h-4 w-4 mr-2" />
                   Create workspace
                 </DropdownMenuItem>
@@ -152,9 +170,11 @@ export function AppSidebar({
           {/* Navigation */}
           <nav className="flex-1 overflow-y-auto p-3 space-y-1">
             {navigation.map((item) => {
+              const activeHref = item.activeHref ?? item.href;
               const isActive =
-                pathname === item.href ||
-                (item.href !== "/dashboard" && pathname.startsWith(item.href));
+                pathname === activeHref ||
+                (activeHref !== "/dashboard" &&
+                  pathname.startsWith(activeHref));
               return (
                 <Link
                   key={item.name}
@@ -178,13 +198,15 @@ export function AppSidebar({
           <div className="p-3 border-t border-sidebar-border space-y-1">
             <Link
               href="/dashboard/invite"
+              onClick={() => setSidebarOpen(false)}
               className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors"
             >
               <UserPlus className="h-4 w-4" />
               Invite teammates
             </Link>
             <Link
-              href="#"
+              href="/dashboard/settings"
+              onClick={() => setSidebarOpen(false)}
               className="flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground transition-colors"
             >
               <HelpCircle className="h-4 w-4" />
@@ -204,8 +226,16 @@ export function AppSidebar({
                 </button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-56">
-                <DropdownMenuItem>Profile</DropdownMenuItem>
-                <DropdownMenuItem>Preferences</DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => navigateTo("/dashboard/settings")}
+                >
+                  Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onSelect={() => navigateTo("/dashboard/settings")}
+                >
+                  Preferences
+                </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
                   className="text-destructive"
@@ -254,19 +284,27 @@ export function AppSidebar({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-48">
-                  <DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => navigateTo("/dashboard/docs/upload")}
+                  >
                     <Upload className="h-4 w-4 mr-2" />
                     Upload doc
                   </DropdownMenuItem>
-                  <DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => navigateTo("/dashboard/teams")}
+                  >
                     <Users className="h-4 w-4 mr-2" />
                     Create team space
                   </DropdownMenuItem>
-                  <DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => navigateTo("/dashboard/agents/new")}
+                  >
                     <Bot className="h-4 w-4 mr-2" />
                     Create agent
                   </DropdownMenuItem>
-                  <DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => navigateTo("/dashboard/sources")}
+                  >
                     <Link2 className="h-4 w-4 mr-2" />
                     Connect source
                   </DropdownMenuItem>
@@ -289,8 +327,16 @@ export function AppSidebar({
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
-                  <DropdownMenuItem>Profile</DropdownMenuItem>
-                  <DropdownMenuItem>Settings</DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => navigateTo("/dashboard/settings")}
+                  >
+                    Profile
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onSelect={() => navigateTo("/dashboard/settings")}
+                  >
+                    Settings
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     className="text-destructive"

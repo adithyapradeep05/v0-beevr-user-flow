@@ -6,6 +6,14 @@ import {
   refreshGoogleToken,
 } from "@/lib/sources/oauth";
 
+function withQuery(url: string, params: Record<string, string | number>): string {
+  const parsed = new URL(url);
+  for (const [key, value] of Object.entries(params)) {
+    parsed.searchParams.set(key, String(value));
+  }
+  return parsed.toString();
+}
+
 export async function POST() {
   try {
     const supabase = await createClient();
@@ -47,32 +55,24 @@ export async function POST() {
     }
 
     // Sync Google Drive files
-    const driveResponse = await fetch(
-      "https://www.googleapis.com/drive/v3/files",
-      {
-        headers: { Authorization: `Bearer ${credentials.access_token}` },
-        params: {
-          q: "trashed = false",
-          fields: "files(id, name, mimeType, modifiedTime, parents)",
-          pageSize: 100,
-        },
-      }
-    );
+    const driveResponse = await fetch(withQuery("https://www.googleapis.com/drive/v3/files", {
+      q: "trashed = false",
+      fields: "files(id, name, mimeType, modifiedTime, parents)",
+      pageSize: 100,
+    }), {
+      headers: { Authorization: `Bearer ${credentials.access_token}` },
+    });
 
     const driveData = await driveResponse.json();
     const files = driveData.files || [];
 
     // Sync Gmail emails (just headers, not full content)
-    const gmailResponse = await fetch(
-      "https://gmail.googleapis.com/gmail/v1/users/me/messages",
-      {
-        headers: { Authorization: `Bearer ${credentials.access_token}` },
-        params: {
-          q: "in:inbox newer_than:30d",
-          maxResults: 50,
-        },
-      }
-    );
+    const gmailResponse = await fetch(withQuery("https://gmail.googleapis.com/gmail/v1/users/me/messages", {
+      q: "in:inbox newer_than:30d",
+      maxResults: 50,
+    }), {
+      headers: { Authorization: `Bearer ${credentials.access_token}` },
+    });
 
     const gmailData = await gmailResponse.json();
     const messages = gmailData.messages || [];

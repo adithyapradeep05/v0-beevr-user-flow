@@ -62,12 +62,25 @@ export async function createAgentSession(
   context?: Record<string, any>
 ): Promise<SessionResult> {
   try {
-    const instance = await initializeOpenCode();
-    const { client, sessionId } = await instance.client.session.create({
+    const client = await getOpenCodeClient();
+    const created = await client.session.create({
       body: {
-        parts: [{ type: "text", text: prompt }],
-        systemPrompt: context?.systemPrompt || "You are Beevr, an AI agent that helps teams automate workflows.",
+        title: prompt.slice(0, 80) || "Beevr agent session",
       }
+    });
+
+    if (created.error || !created.data) {
+      throw new Error(created.error ? JSON.stringify(created.error) : "Failed to create OpenCode session");
+    }
+
+    const sessionId = created.data.id;
+
+    await client.session.prompt({
+      path: { id: sessionId },
+      body: {
+        system: context?.systemPrompt || "You are Beevr, an AI agent that helps teams automate workflows.",
+        parts: [{ type: "text", text: prompt }],
+      },
     });
 
     return {
@@ -97,7 +110,11 @@ export async function promptSession(
   });
 
   return {
-    content: typeof response === "string" ? response : JSON.stringify(response),
+    content: response.error
+      ? JSON.stringify(response.error)
+      : response.data
+        ? JSON.stringify(response.data)
+        : "",
     sessionId,
   };
 }
@@ -338,8 +355,16 @@ export async function getSessionMessages(
   sessionId: string
 ): Promise<Array<{ role: "user" | "assistant"; content: string }>> {
   const client = await getOpenCodeClient();
-  const messages = await client.session.messages({ path: { id: sessionId } });
-  return messages as Array<{ role: "user" | "assistant"; content: string }>;
+  const response = await client.session.messages({ path: { id: sessionId } });
+  if (response.error || !response.data) return [];
+
+  return response.data.map((message) => ({
+    role: message.info.role === "assistant" ? "assistant" : "user",
+    content: message.parts
+      .map((part: any) => ("text" in part ? part.text : ""))
+      .filter(Boolean)
+      .join("\n"),
+  }));
 }
 
 /**
@@ -347,6 +372,12 @@ export async function getSessionMessages(
  */
 export async function summarizeSession(sessionId: string): Promise<string> {
   const client = await getOpenCodeClient();
-  const summary = await client.session.summarize({ path: { id: sessionId } });
-  return typeof summary === "string" ? summary : JSON.stringify(summary);
+  const summary = await client.session.summarize({
+    path: { id: sessionId },
+    body: {
+      providerID: "openai",
+      modelID: "gpt-4o-mini",
+    },
+  });
+  return summary.error ? JSON.stringify(summary.error) : JSON.stringify(summary.data);
 }

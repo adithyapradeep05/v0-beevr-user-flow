@@ -1,6 +1,35 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
+type WorkflowNode = {
+  id: string;
+  type: string;
+  name?: string | null;
+  position?: number | null;
+  config?: Record<string, any> | null;
+  requires_approval?: boolean | null;
+};
+
+async function readJsonBody(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const text = await request.text();
+    return text ? JSON.parse(text) : {};
+  } catch {
+    return {};
+  }
+}
+
+function isMissingSchemaError(error: { code?: string; message?: string; details?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const text = `${error.message ?? ""} ${error.details ?? ""}`.toLowerCase();
+  return (
+    error.code === "42P01" ||
+    error.code === "PGRST205" ||
+    text.includes("does not exist") ||
+    text.includes("schema cache")
+  );
+}
+
 // POST /api/agents/[id]/run - Execute an agent
 // GET /api/agents/[id]/runs - List all runs for an agent
 export async function GET(
@@ -22,6 +51,9 @@ export async function GET(
     .order("created_at", { ascending: false });
 
   if (error) {
+    if (isMissingSchemaError(error)) {
+      return NextResponse.json([]);
+    }
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
@@ -59,10 +91,16 @@ export async function POST(
     .single();
 
   if (agentError || !agent) {
+    if (isMissingSchemaError(agentError)) {
+      return NextResponse.json(
+        { error: "Agents are not available because the agents table is missing.", code: "agents_schema_missing" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: "Agent not found" }, { status: 404 });
   }
 
-  const body = await request.json();
+  const body = await readJsonBody(request);
   const { input, context } = body;
 
   // Create a new run record
@@ -79,11 +117,19 @@ export async function POST(
     .single();
 
   if (runError) {
+    if (isMissingSchemaError(runError)) {
+      return NextResponse.json(
+        { error: "Agent runs are not available because the workflow_runs table is missing.", code: "runs_schema_missing" },
+        { status: 503 }
+      );
+    }
     return NextResponse.json({ error: runError.message }, { status: 500 });
   }
 
   // Execute nodes in order
-  const nodes = agent.nodes?.sort((a, b) => a.position - b.position) || [];
+  const nodes = ((agent.nodes || []) as WorkflowNode[]).sort(
+    (a: WorkflowNode, b: WorkflowNode) => (a.position ?? 0) - (b.position ?? 0)
+  );
   const logs = [];
   let result = {};
   let approvalRequired = false;
@@ -205,7 +251,7 @@ export async function POST(
 }
 
 // Placeholder node executor
-async function executeNode(node: any, context: any) {
+async function executeNode(node: WorkflowNode, context: Record<string, unknown>) {
   switch (node.type) {
     case "trigger":
       return { triggered: true };

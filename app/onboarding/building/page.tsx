@@ -31,8 +31,21 @@ export default function BuildingBrainPage() {
   const [completedSteps, setCompletedSteps] = useState<number[]>([]);
   const [currentActivity, setCurrentActivity] = useState(0);
   const [isComplete, setIsComplete] = useState(false);
+  const [selectedSources, setSelectedSources] = useState<string[]>([]);
 
   useEffect(() => {
+    const storedSources = localStorage.getItem("beevr_onboarding_sources");
+    if (storedSources) {
+      try {
+        const parsedSources = JSON.parse(storedSources);
+        if (Array.isArray(parsedSources)) {
+          setSelectedSources(parsedSources);
+        }
+      } catch {
+        setSelectedSources([]);
+      }
+    }
+
     let totalDelay = 0;
 
     steps.forEach((step, index) => {
@@ -54,8 +67,29 @@ export default function BuildingBrainPage() {
   }, []);
 
   const handleContinue = () => {
-    router.push("/dashboard");
+    if (selectedSources.includes("upload")) {
+      router.push("/dashboard/docs/upload");
+      return;
+    }
+
+    router.push("/dashboard/brain");
   };
+
+  const progressSteps = steps.map((step) => {
+    if (step.id !== 1) return step;
+
+    if (selectedSources.includes("demo")) {
+      return { ...step, label: "Loaded demo workspace" };
+    }
+    if (selectedSources.includes("upload")) {
+      return { ...step, label: "Prepared document upload" };
+    }
+    if (selectedSources.length > 0) {
+      return { ...step, label: "Prepared source connections" };
+    }
+
+    return step;
+  });
 
   return (
     <div className="min-h-screen bg-background py-12 px-4">
@@ -92,7 +126,7 @@ export default function BuildingBrainPage() {
           <div className="bg-card rounded-2xl border border-border p-6 shadow-lg">
             <h2 className="font-semibold text-foreground mb-4">Progress</h2>
             <div className="space-y-3">
-              {steps.map((step) => {
+              {progressSteps.map((step) => {
                 const isCompleted = completedSteps.includes(step.id);
                 const isActive =
                   !isCompleted &&
@@ -203,7 +237,9 @@ export default function BuildingBrainPage() {
               className="mt-8 text-center"
             >
               <Button size="lg" onClick={handleContinue} className="px-8">
-                Ask your first question
+                {selectedSources.includes("upload")
+                  ? "Upload first document"
+                  : "Ask your first question"}
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </motion.div>

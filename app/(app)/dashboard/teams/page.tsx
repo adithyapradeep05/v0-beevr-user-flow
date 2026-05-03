@@ -1,14 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
-  Users,
-  Plus,
-  FileText,
-  Database,
-  Bot,
-  CheckSquare,
   Clock,
   MoreHorizontal,
   Settings,
@@ -128,6 +121,8 @@ const teamSpaces = [
 ];
 
 export default function TeamsPage() {
+  const router = useRouter();
+
   return (
     <div className="p-6">
       {/* Header */}
@@ -138,67 +133,70 @@ export default function TeamsPage() {
             Organize knowledge by team, project, or client
           </p>
         </div>
-        <Link href="/dashboard/teams/new">
-          <Button>
-            <Plus className="h-4 w-4 mr-2" />
-            Create team space
-          </Button>
-        </Link>
+        <Button onClick={() => router.push("/dashboard/invite")}>
+          <UserPlus className="h-4 w-4 mr-2" />
+          Invite teammates
+        </Button>
       </div>
 
       {/* Grid */}
       <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
         {teamSpaces.map((team) => (
-          <Link key={team.id} href={`/dashboard/teams/${team.id}`}>
-            <Card className="h-full hover:shadow-lg transition-shadow cursor-pointer group">
-              <CardContent className="p-6">
-                <div className="flex items-start justify-between mb-4">
-                  <div className="flex items-center gap-3">
-                    <div
-                      className={`flex h-12 w-12 items-center justify-center rounded-xl ${team.color} text-white`}
-                    >
-                      <team.icon className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
-                        {team.name}
-                      </h3>
-                      <p className="text-sm text-muted-foreground line-clamp-1">
-                        {team.description}
-                      </p>
-                    </div>
+          <Card
+            key={team.id}
+            className="h-full hover:shadow-lg transition-shadow group"
+          >
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between mb-4">
+                <div className="flex items-center gap-3">
+                  <div
+                    className={`flex h-12 w-12 items-center justify-center rounded-xl ${team.color} text-white`}
+                  >
+                    <team.icon className="h-6 w-6" />
                   </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="opacity-0 group-hover:opacity-100 transition-opacity"
-                        onClick={(e) => e.preventDefault()}
-                      >
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem>
-                        <Settings className="h-4 w-4 mr-2" />
-                        Settings
-                      </DropdownMenuItem>
-                      <DropdownMenuItem>
-                        <UserPlus className="h-4 w-4 mr-2" />
-                        Invite members
-                      </DropdownMenuItem>
-                      <DropdownMenuSeparator />
-                      <DropdownMenuItem className="text-destructive">
-                        <Trash2 className="h-4 w-4 mr-2" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  <div>
+                    <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors">
+                      {team.name}
+                    </h3>
+                    <p className="text-sm text-muted-foreground line-clamp-1">
+                      {team.description}
+                    </p>
+                  </div>
                 </div>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onSelect={() => router.push("/dashboard/settings/members")}
+                    >
+                      <Settings className="h-4 w-4 mr-2" />
+                      Settings
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={() => router.push("/dashboard/invite")}
+                    >
+                      <UserPlus className="h-4 w-4 mr-2" />
+                      Invite members
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem className="text-destructive">
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
 
-                {/* Stats */}
-                <div className="grid grid-cols-5 gap-2 mb-4">
+              {/* Stats */}
+              <div className="grid grid-cols-5 gap-2 mb-4">
                   <div className="text-center">
                     <p className="text-lg font-semibold text-foreground">
                       {team.members}
@@ -260,7 +258,6 @@ export default function TeamsPage() {
                 </div>
               </CardContent>
             </Card>
-          </Link>
         ))}
       </div>
     </div>
