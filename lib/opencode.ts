@@ -63,12 +63,13 @@ export async function createAgentSession(
 ): Promise<SessionResult> {
   try {
     const instance = await initializeOpenCode();
-    const { client, sessionId } = await instance.client.session.create({
+    const created = await (instance as any).client.session.create({
       body: {
         parts: [{ type: "text", text: prompt }],
         systemPrompt: context?.systemPrompt || "You are Beevr, an AI agent that helps teams automate workflows.",
       }
     });
+    const sessionId = created.sessionId || created.data?.id || created.data?.sessionId || "opencode-session";
 
     return {
       sessionId,
@@ -339,7 +340,7 @@ export async function getSessionMessages(
 ): Promise<Array<{ role: "user" | "assistant"; content: string }>> {
   const client = await getOpenCodeClient();
   const messages = await client.session.messages({ path: { id: sessionId } });
-  return messages as Array<{ role: "user" | "assistant"; content: string }>;
+  return messages as unknown as Array<{ role: "user" | "assistant"; content: string }>;
 }
 
 /**

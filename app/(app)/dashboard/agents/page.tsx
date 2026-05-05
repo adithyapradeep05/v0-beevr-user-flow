@@ -116,6 +116,30 @@ const getStatusBadge = (status: string) => {
   }
 };
 
+async function handleRunAgent(agentId: string) {
+  try {
+    const response = await fetch(`/api/agents/${agentId}/run`, { method: "POST" });
+    if (response.ok) {
+      const data = await response.json();
+      alert(`Agent run started. Run ID: ${data.run_id}`);
+    }
+  } catch (err) {
+    console.error("Failed to run agent:", err);
+  }
+}
+
+async function handleDeleteAgent(agentId: string) {
+  if (!confirm("Are you sure you want to delete this agent?")) return;
+  try {
+    const response = await fetch(`/api/agents/${agentId}`, { method: "DELETE" });
+    if (response.ok) {
+      window.location.reload();
+    }
+  } catch (err) {
+    console.error("Failed to delete agent:", err);
+  }
+}
+
 export const dynamic = "force-dynamic";
 
 export default function AgentsPage() {

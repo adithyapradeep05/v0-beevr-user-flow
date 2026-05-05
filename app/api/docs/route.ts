@@ -1,6 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
-import { uploadFile, processDocument } from "@/lib/docs/processing";
+import { processDocument } from "@/lib/docs/processing";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);

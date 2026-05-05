@@ -231,7 +231,7 @@ export default function SourcesPage() {
   };
 
   const connectedSourceTypes = sources.map((s) => s.type);
-  const availableConnectors = ["google", "slack", "notion"];
+  const availableConnectors: Source["type"][] = ["google", "slack", "notion"];
   const comingSoonConnectors = ["hubspot", "salesforce", "linear"];
 
   if (loading) {

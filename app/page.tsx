@@ -71,7 +71,7 @@ export default function LandingPage() {
                 Pricing
               </Link>
               <Link
-                href="#docs"
+                href="/docs"
                 className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 Docs
@@ -137,7 +137,7 @@ export default function LandingPage() {
                 Pricing
               </Link>
               <Link
-                href="#docs"
+                href="/docs"
                 className="text-sm font-medium text-muted-foreground"
               >
                 Docs

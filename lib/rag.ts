@@ -132,7 +132,7 @@ export function chunkText(
 
     // Move start index with overlap
     startIndex = endIndex - chunkOverlap;
-    if (startIndex <= chunks[chunks.length - 1]?.startIndex ?? 0) {
+    if (startIndex <= (chunks[chunks.length - 1]?.startIndex ?? 0)) {
       startIndex = endIndex;
     }
   }
@@ -158,7 +158,7 @@ function findBreakPoint(text: string, start: number, end: number): number {
   // If no good break point found, try word boundaries
   if (latestBreak === start) {
     const spaceIndex = text.lastIndexOf(" ", end - 1);
-    if (spaceIndex > start + chunkSize * 0.5) {
+    if (spaceIndex > start + (end - start) * 0.5) {
       latestBreak = spaceIndex + 1;
     }
   }
@@ -457,6 +457,7 @@ ${contextString}`;
   for (const result of results.slice(0, 3)) {
     yield {
       type: "source",
+      content: "",
       source: {
         id: result.id,
         type: result.file_type,

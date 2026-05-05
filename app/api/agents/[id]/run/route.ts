@@ -83,7 +83,7 @@ export async function POST(
   }
 
   // Execute nodes in order
-  const nodes = agent.nodes?.sort((a, b) => a.position - b.position) || [];
+  const nodes = agent.nodes?.sort((a: any, b: any) => a.position - b.position) || [];
   const logs = [];
   let result = {};
   let approvalRequired = false;

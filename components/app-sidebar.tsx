@@ -56,6 +56,7 @@ const navigation = [
   { name: "Sources", href: "/dashboard/sources", icon: Database },
   { name: "Agents", href: "/dashboard/agents", icon: Bot },
   { name: "Approvals", href: "/dashboard/approvals", icon: CheckSquare },
+  { name: "Access Keys", href: "/dashboard/access-keys", icon: Link2 },
   { name: "Activity", href: "/dashboard/activity", icon: Activity },
   { name: "Audit Logs", href: "/dashboard/audit", icon: FileSearch },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },

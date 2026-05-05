@@ -47,15 +47,15 @@ export async function POST() {
     }
 
     // Sync Google Drive files
+    const driveParams = new URLSearchParams({
+      q: "trashed = false",
+      fields: "files(id, name, mimeType, modifiedTime, parents)",
+      pageSize: "100",
+    });
     const driveResponse = await fetch(
-      "https://www.googleapis.com/drive/v3/files",
+      `https://www.googleapis.com/drive/v3/files?${driveParams.toString()}`,
       {
         headers: { Authorization: `Bearer ${credentials.access_token}` },
-        params: {
-          q: "trashed = false",
-          fields: "files(id, name, mimeType, modifiedTime, parents)",
-          pageSize: 100,
-        },
       }
     );
 
@@ -63,14 +63,14 @@ export async function POST() {
     const files = driveData.files || [];
 
     // Sync Gmail emails (just headers, not full content)
+    const gmailParams = new URLSearchParams({
+      q: "in:inbox newer_than:30d",
+      maxResults: "50",
+    });
     const gmailResponse = await fetch(
-      "https://gmail.googleapis.com/gmail/v1/users/me/messages",
+      `https://gmail.googleapis.com/gmail/v1/users/me/messages?${gmailParams.toString()}`,
       {
         headers: { Authorization: `Bearer ${credentials.access_token}` },
-        params: {
-          q: "in:inbox newer_than:30d",
-          maxResults: 50,
-        },
       }
     );
 
